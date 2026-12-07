@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   bump:
-    if: github.event.pull_request.merged == true
+    # AnkiQuest: bumps upstream's version on develop; not in AnkiQuest's fork.
+    if: github.repository_owner != 'AnkiQuest' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
     steps:

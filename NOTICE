@@ -16,6 +16,11 @@ MIT notice in LICENSE stays with upstream's files.
 Files added by AnkiQuest (source files carry
 `SPDX-License-Identifier: AGPL-3.0-or-later`):
 
+- .github/dependabot.yml
+- .github/workflows/ankiquest-ci.yml
+- .github/workflows/ankiquest-zizmor.yml
+- .github/workflows/nightly.yml
+- .github/zizmor.yml
 - app/src/main/java/org/ankiquest/microreview/AndroidFlashcardApps.kt
 - app/src/main/java/org/ankiquest/microreview/AndroidInstalledApps.kt
 - app/src/main/java/org/ankiquest/microreview/FlashcardApp.kt
@@ -23,6 +28,8 @@ Files added by AnkiQuest (source files carry
 - app/src/test/java/org/ankiquest/microreview/FlashcardAppManifestTest.kt
 - app/src/test/java/org/ankiquest/microreview/FlashcardAppResolverTest.kt
 - app/src/test/java/org/ankiquest/microreview/ProviderCheckTest.kt
+- flake.lock
+- flake.nix
 
 Upstream files with AnkiQuest changes. The changes are
 AGPL-3.0-or-later; the rest of each file keeps upstream's licence.
@@ -30,6 +37,9 @@ AGPL-3.0-or-later; the rest of each file keeps upstream's licence.
 from com/orlikalabs/microreview to org/ankiquest/microreview with the
 package rename; those with further changes:
 
+- .github/workflows/integration.yml
+- .github/workflows/pages.yml
+- .github/workflows/release.yml
 - README.md
 - app/build.gradle.kts
 - app/src/androidTest/java/org/ankiquest/microreview/AnkiDroidProbeTest.kt

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# zizmor's rules for this repository's workflows and actions.
+#
+# Each rule ignores upstream's workflows (develop.yml, integration.yml,
+# pages.yml, release.yml). They stay as upstream wrote them, so upstream
+# merges stay clean, and none of them runs in AnkiQuest's fork: develop.yml
+# only runs for upstream's develop and main branches, and the others are
+# guarded with `github.repository_owner != 'AnkiQuest'`.
+rules:
+  # Third-party actions are pinned to a full commit SHA, which Dependabot
+  # bumps. AnkiQuest's own workflows and actions are taken at master, so
+  # every repository runs the same shared CI.
+  unpinned-uses:
+    ignore: &upstream
+      - develop.yml
+      - integration.yml
+      - pages.yml
+      - release.yml
+    config:
+      policies:
+        "AnkiQuest/*": any
+        "*": hash-pin
+  artipacked:
+    ignore: *upstream
+  excessive-permissions:
+    ignore: *upstream
+  template-injection:
+    ignore: *upstream

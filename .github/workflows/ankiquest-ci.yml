@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds and tests the app on every pull request and on master.
+# The device tests (app/src/androidTest) are not run: they need an emulator.
+# The jobs are AnkiQuest/Dev's shared android-ci workflow.
+name: ankiquest CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its run; pushes to master and merge
+# queue entries each keep theirs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Whether anything besides documentation changed; a docs-only change skips
+  # the build, which reads no Markdown or licence text.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # code-changed lists the pull request's files
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+    steps:
+      - id: changed
+        uses: AnkiQuest/Dev/.github/actions/code-changed@master
+
+  # Always called, so its checks report under their names; a docs-only change
+  # reports them as passed without building.
+  ci:
+    needs: changes
+    uses: AnkiQuest/Dev/.github/workflows/android-ci.yml@master
+    with:
+      skip: ${{ needs.changes.outputs.code != 'true' }}

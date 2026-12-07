@@ -30,6 +30,8 @@ concurrency:
 jobs:
   # A release is only tagged when the device tests (fake AnkiDroid, app/src/androidTest) pass on an emulator.
   device-tests:
+    # AnkiQuest: upstream's release; AnkiQuest's fork publishes through nightly.yml.
+    if: github.repository_owner != 'AnkiQuest'
     runs-on: ubuntu-latest
 
     steps:
@@ -63,6 +65,8 @@ jobs:
         script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.orlikalabs.microreview.AnkiDroidProbeTest
 
   release:
+    # AnkiQuest: upstream's release; AnkiQuest's fork publishes through nightly.yml.
+    if: github.repository_owner != 'AnkiQuest'
     needs: device-tests
     runs-on: ubuntu-latest
 
