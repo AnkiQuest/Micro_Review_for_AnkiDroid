@@ -20,11 +20,11 @@ val uploadStoreFile: String? = providers.gradleProperty("microreviewUploadStoreF
 val uploadStorePassword: String? = providers.gradleProperty("microreviewUploadStorePassword").orNull
 
 android {
-    namespace = "com.orlikalabs.microreview"
+    namespace = "org.ankiquest.microreview"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.orlikalabs.microreview"
+        applicationId = "org.ankiquest.microreview"
         minSdk = 26
         targetSdk = 36
         versionCode = 75

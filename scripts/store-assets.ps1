@@ -73,9 +73,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$AppId = 'com.orlikalabs.microreview'
+$AppId = 'org.ankiquest.microreview'
 # Package of the classes (the namespace); the same as the application ID, but they may differ
-$ClassPackage = 'com.orlikalabs.microreview'
+$ClassPackage = 'org.ankiquest.microreview'
 $AnkiDroidId = 'com.ichi2.anki'
 # The app's application ID before it was renamed: an old install of it is removed from the emulator.
 $FormerAppId = 'com.ankidroid.companion'

@@ -1,5 +1,10 @@
 # Micro Review for AnkiDroid
 
+AnkiQuest's fork of [BenoitMarchand/Micro_Review_for_AnkiDroid](https://github.com/BenoitMarchand/Micro_Review_for_AnkiDroid);
+everything below is upstream's README. This fork installs as `org.ankiquest.microreview`, beside upstream's app, and
+also works with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Android), an AnkiDroid fork, once you choose it
+as the flashcard app. Nightly APKs are on [Releases](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/releases/tag/nightly).
+
 Micro Review for AnkiDroid is an extension app for the AnkiDroid flashcard app. It lets you review your cards a few seconds at a time, from a notification, your lock screen or a home screen widget, without opening AnkiDroid.
 
 | Lock screen | Notification | Widget |
@@ -86,6 +91,8 @@ Contributions to Micro Review for AnkiDroid are welcome! If you have any ideas, 
 ## License
 
 This project is licensed under the MIT License (see [LICENSE](LICENSE)).
+
+AnkiQuest's additions are AGPL-3.0-or-later; [NOTICE](NOTICE) lists them.
 
 It includes the AnkiDroid API library (`com.github.ankidroid:Anki-Android`), licensed under the
 [GNU LGPL v3](https://github.com/ankidroid/Anki-Android/blob/main/api/COPYING.LESSER).
