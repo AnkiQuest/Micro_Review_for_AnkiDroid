@@ -35,9 +35,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$AppId = 'com.orlikalabs.microreview'
+$AppId = 'org.ankiquest.microreview'
 # Package of the classes (the namespace); the same as the application ID, but they may differ
-$ClassPackage = 'com.orlikalabs.microreview'
+$ClassPackage = 'org.ankiquest.microreview'
 
 . (Join-Path $PSScriptRoot 'android-env.ps1')
 
