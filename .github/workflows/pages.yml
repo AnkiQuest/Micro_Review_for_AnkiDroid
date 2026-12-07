@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   build:
+    # AnkiQuest: upstream's privacy policy page; not published from AnkiQuest's fork.
+    if: github.repository_owner != 'AnkiQuest'
     runs-on: ubuntu-latest
 
     steps:
@@ -45,6 +47,8 @@ jobs:
     - uses: actions/upload-pages-artifact@v3
 
   deploy:
+    # AnkiQuest: upstream's privacy policy page; not published from AnkiQuest's fork.
+    if: github.repository_owner != 'AnkiQuest'
     needs: build
     runs-on: ubuntu-latest
     environment:
