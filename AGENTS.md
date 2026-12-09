@@ -247,7 +247,7 @@ AnkiQuest/Micro_Review_for_AnkiDroid is a fork of [BenoitMarchand/Micro_Review_f
 
 ## Upstream guidance
 
-[BenoitMarchand/Micro_Review_for_AnkiDroid](https://github.com/BenoitMarchand/Micro_Review_for_AnkiDroid)'s own instructions, kept verbatim. The rules above override them; where they don't, they apply to upstream's code. AnkiQuest-Sync copies them from the upstream commit `master` last merged; don't edit them here.
+[BenoitMarchand/Micro_Review_for_AnkiDroid](https://github.com/BenoitMarchand/Micro_Review_for_AnkiDroid)'s own instructions, kept verbatim. The rules above override them; where they don't, they apply to upstream's code. AnkiQuest/Infra copies them from the upstream commit `master` last merged; don't edit them here.
 
 <!-- BenoitMarchand/Micro_Review_for_AnkiDroid: CLAUDE.md -->
 
