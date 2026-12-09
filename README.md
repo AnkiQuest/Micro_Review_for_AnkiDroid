@@ -5,6 +5,10 @@ everything below is upstream's README. This fork installs as `org.ankiquest.micr
 also works with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Android), an AnkiDroid fork, once you choose it
 as the flashcard app. Nightly APKs are on [Releases](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/releases/tag/nightly).
 
+[![CI](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/actions/workflows/ankiquest-ci.yml/badge.svg?branch=master)](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/actions/workflows/ankiquest-ci.yml?query=branch%3Amaster)
+[![Nightly](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/actions/workflows/nightly.yml/badge.svg?branch=master)](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/actions/workflows/nightly.yml?query=branch%3Amaster)
+[![Nightly downloads](https://img.shields.io/github/downloads/AnkiQuest/Micro_Review_for_AnkiDroid/nightly/total?label=nightly%20downloads)](https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid/releases/tag/nightly)
+
 Micro Review for AnkiDroid is an extension app for the AnkiDroid flashcard app. It lets you review your cards a few seconds at a time, from a notification, your lock screen or a home screen widget, without opening AnkiDroid.
 
 | Lock screen | Notification | Widget |
