@@ -94,9 +94,8 @@ Contributions to Micro Review for AnkiDroid are welcome! If you have any ideas, 
 
 ## License
 
-This project is licensed under the MIT License (see [LICENSE](LICENSE)).
-
-AnkiQuest's additions are AGPL-3.0-or-later; [NOTICE](NOTICE) lists them.
+This fork is licensed under the AGPL, version 3 or later (see [LICENSE](LICENSE)). Upstream's code in it is also
+available under the MIT License (see [LICENSES/MIT.txt](LICENSES/MIT.txt)); [NOTICE](NOTICE) lists AnkiQuest's files.
 
 It includes the AnkiDroid API library (`com.github.ankidroid:Anki-Android`), licensed under the
 [GNU LGPL v3](https://github.com/ankidroid/Anki-Android/blob/main/api/COPYING.LESSER).

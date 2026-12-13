@@ -28,15 +28,16 @@ private val LIBRARIES = listOf(
     Library("Kotlin standard library, kotlinx.coroutines", "Apache License 2.0"),
 )
 
-/** Settings › Help › Open-source licenses: the app's license (the project's LICENSE file) and the libraries'. */
+/** Settings › Help › Open-source licenses: the app's licenses (the project's LICENSE and LICENSES/MIT.txt) and the libraries'. */
 @Composable
 fun LicensesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    // Copied from the project's LICENSE at build time (copyLicense in app/build.gradle.kts).
-    val appLicense = remember {
-        runCatching { context.assets.open("LICENSE.txt").bufferedReader().use { LicenseText.reflow(it.readText()) } }
+    // Copied from the project's license files at build time (copyLicense in app/build.gradle.kts).
+    fun license(asset: String) =
+        runCatching { context.assets.open(asset).bufferedReader().use { LicenseText.reflow(it.readText()) } }
             .getOrDefault("")
-    }
+    val appLicense = remember { license("LICENSE.txt") }
+    val upstreamLicense = remember { license("LICENSE-MIT.txt") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.licenses_title)) },
@@ -46,7 +47,9 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleSmall)
-                Text(appLicense, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.licenses_app), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.licenses_upstream), style = MaterialTheme.typography.titleSmall)
+                Text(upstreamLicense, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.licenses_libraries), style = MaterialTheme.typography.titleSmall)
                 LIBRARIES.forEach {
                     Column {
@@ -58,6 +61,8 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                         )
                     }
                 }
+                Text(stringResource(R.string.licenses_agpl), style = MaterialTheme.typography.titleSmall)
+                Text(appLicense, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {

@@ -87,11 +87,14 @@ android {
     }
 }
 
-// The project's LICENSE, shown in Settings › Help › Open-source licenses: copied into the app's assets, so the
-// copyright lines stay in LICENSE only.
+// The project's LICENSE and upstream's MIT license, shown in Settings › Help › Open-source licenses: copied into the
+// app's assets, so the copyright lines stay in those files only.
 abstract class CopyLicense : DefaultTask() {
     @get:InputFile
     abstract val license: RegularFileProperty
+
+    @get:InputFile
+    abstract val upstreamLicense: RegularFileProperty
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -99,11 +102,13 @@ abstract class CopyLicense : DefaultTask() {
     @TaskAction
     fun copy() {
         license.get().asFile.copyTo(outputDir.file("LICENSE.txt").get().asFile, overwrite = true)
+        upstreamLicense.get().asFile.copyTo(outputDir.file("LICENSE-MIT.txt").get().asFile, overwrite = true)
     }
 }
 
 val copyLicense = tasks.register<CopyLicense>("copyLicense") {
     license.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    upstreamLicense.set(rootProject.layout.projectDirectory.file("LICENSES/MIT.txt"))
 }
 
 androidComponents {
