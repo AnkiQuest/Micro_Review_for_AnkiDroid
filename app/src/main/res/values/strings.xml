@@ -90,7 +90,10 @@
     <string name="report_issue_ankidroid_missing">Not installed</string>
     <string name="licenses_title">Open-source licenses</string>
     <string name="licenses_summary">The license of this app and of the libraries it uses.</string>
+    <string name="licenses_app">This app is free software under the GNU Affero General Public License, version 3 or later. It comes without any warranty. Its source code is at https://github.com/AnkiQuest/Micro_Review_for_AnkiDroid.</string>
+    <string name="licenses_upstream">Code from the original Micro Review</string>
     <string name="licenses_libraries">Libraries</string>
+    <string name="licenses_agpl">Full license text</string>
     <string name="close">Close</string>
     <string name="wallpaper_content">Lock screen content</string>
     <string name="wallpaper_content_question">Question</string>
