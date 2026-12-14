@@ -227,21 +227,28 @@ public class AnkiDroidHelper {
         if (deckId == -1 || !mSource.isPermissionGranted()) {
             return null;
         }
-        int[] deckCounts = getDeckCounts().get(deckId);
-        Integer due = deckCounts == null ? null : deckCounts[0] + deckCounts[1] + deckCounts[2];
+        Map<Long, int[]> counts = getDeckCounts();
+        // There is always a deck: none means that they couldn't be read.
+        if (counts.isEmpty()) {
+            return null;
+        }
         try {
-            return DeckScanner.isDue(new CardSync.CardKey(noteId, cardOrd), due, limit -> mSource.dueCardKeys(deckId, limit));
+            return DeckScanner.isDue(new CardSync.CardKey(noteId, cardOrd), dueCount(counts, deckId), limit -> mSource.dueCardKeys(deckId, limit));
         } catch (AnkiQueryException e) {
             Log.e("Notifications", "could not check whether the card is still due", e);
             return null;
         }
     }
 
-    /** Records the review in AnkiDroid; {@code timeTakenMs} is how long the card was looked at ({@link ReviewTimer}). */
-    public void reviewCard(long noteID, int cardOrd, int ease, long timeTakenMs) {
+    /**
+     * Records the review in AnkiDroid; {@code timeTakenMs} is how long the card was looked at ({@link ReviewTimer}).
+     * {@code beforeSending} runs right before the review is sent, after the other calls to AnkiDroid.
+     */
+    public AnswerOutcome reviewCard(long noteID, int cardOrd, int ease, long timeTakenMs, Runnable beforeSending) {
         // Right before the answer: the due-card queries (isCardDue()) can build the study queue again.
         dropStudyQueue();
-        mSource.reviewCard(noteID, cardOrd, ease, timeTakenMs);
+        beforeSending.run();
+        return mSource.reviewCard(noteID, cardOrd, ease, timeTakenMs);
     }
 
     /**

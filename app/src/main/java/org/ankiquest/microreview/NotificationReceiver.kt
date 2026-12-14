@@ -28,7 +28,7 @@ class NotificationReceiver : BroadcastReceiver() {
             else -> answerTask(action, intent) ?: return
         }
 
-        // Looking through several decks can take a while: don't block the main thread.
+        // Files are read and written, and an alarm looks through the decks: don't block the main thread.
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         thread {
