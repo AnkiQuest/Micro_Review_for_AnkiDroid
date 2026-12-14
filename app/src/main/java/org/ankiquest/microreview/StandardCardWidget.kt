@@ -62,10 +62,11 @@ class StandardCardWidget : AppWidgetProvider() {
         }
         Log.i(TAG, "widget: ${intent.action}")
 
-        // Answering queries AnkiDroid: don't block the main thread.
+        // An answer must not wait for a redraw, which can query AnkiDroid for longer than the broadcast may last.
+        val executor = if (intent.action.orEmpty().startsWith(ACTION_ANSWER_PREFIX)) answers else background
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-        background.execute {
+        executor.execute {
             try {
                 task(appContext)
             } catch (e: Exception) {
@@ -97,6 +98,9 @@ class StandardCardWidget : AppWidgetProvider() {
 
         /** Updates and taps, in order: building the widget may query AnkiDroid (due counts). */
         private val background = Executors.newSingleThreadExecutor()
+
+        /** The answers, stored without querying AnkiDroid. */
+        private val answers = Executors.newSingleThreadExecutor()
 
         /** The widget style's decoded picture, kept until another one is picked. Used on [background] only. */
         private var picture: Pair<Long, Bitmap>? = null
@@ -155,13 +159,14 @@ class StandardCardWidget : AppWidgetProvider() {
 
         /** The home screen always moves on to the next card: the answer doesn't count as the lock session's review. */
         private fun answer(context: Context, button: Int, card: CardSync.CardKey) {
-            // Ignored (a late tap): the widget already shows the next card.
-            CardReview.answer(context, button, card, countsForSession = false) ?: return
-            val next = AnkiDroidHelper(context).storedState?.takeIf { it.hasCard() } ?: return
-            if (isReviewing(context)) {
-                continueReview(context)
-                ReviewTimer.restart(context, CardSync.CardKey(next.noteID, next.cardOrd))
-            }
+            val taken = CardReview.answer(context, button, card, countsForSession = false)
+            // Not for an ignored answer (a late tap).
+            if (taken && isReviewing(context)) continueReview(context)
+        }
+
+        /** A new [card] is displayed: while a review goes on, the widget shows it right away, and it is timed. */
+        fun onCardShown(context: Context, card: CardSync.CardKey) {
+            if (isReviewing(context)) ReviewTimer.restart(context, card)
         }
 
         private fun onTimeout(context: Context) {

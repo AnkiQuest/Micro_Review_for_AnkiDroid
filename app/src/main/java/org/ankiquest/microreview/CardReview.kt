@@ -6,8 +6,8 @@ import android.net.Uri
 import android.util.Log
 
 /**
- * Reviewing the displayed card from the notification buttons.
- * Does ContentProvider I/O: call it off the main thread.
+ * Reviewing the displayed card from the notification buttons, the widget or the review screen.
+ * Reads and writes files, and [recordAnswers] queries AnkiDroid: call it off the main thread.
  */
 object CardReview {
     private const val TAG = "Notifications"
@@ -24,59 +24,119 @@ object CardReview {
     private const val CARD_SCHEME = "microreview"
     private const val CARD_AUTHORITY = "card"
 
-    /** Answers one at a time: a second tap must see the card stored by the first one ([answer]). */
+    /** Takes one tap at a time: a second tap must see the first one's answer ([answer]). */
     private val answerLock = Any()
 
     /**
-     * Answers the displayed card with [button] (one of [AnswerButtons]) and stores the next card. The next card
-     * is shown right away, or, once the lock session's cards are reviewed, at the next lock ("Next card at your next unlock").
-     * With no card left, the notification is removed.
+     * Takes the user's answer to the displayed card, [button] (one of [AnswerButtons]): stores it ([PendingAnswers]) and
+     * has [AnswerWorker] give it to AnkiDroid. Doesn't query AnkiDroid, which can take longer than a broadcast may
+     * last. The card stays displayed until AnkiDroid has the answer ([recordAnswers]).
      *
-     * Only if [card], the card the button was shown with, is still the displayed one: otherwise the tap came late
-     * (a double tap, a tap queued while the previous answer was being recorded) and would answer a card the user
-     * hasn't seen, or the same card twice. It is then ignored.
+     * Only if [card], the card the button was shown with, is still the displayed one and has no answer yet: otherwise
+     * the tap came late (a double tap, a tap while the previous answer is being recorded) and would answer a card the
+     * user hasn't seen, or the same card twice. It is then ignored.
      *
      * @param countsForSession whether the answer is the lock session's review; not from the home screen widget,
      *   which always moves on to the next card
-     * @return what happens next, or null if the answer was ignored
+     * @return whether the answer was taken, rather than ignored
      */
-    fun answer(context: Context, button: Int, card: CardSync.CardKey, countsForSession: Boolean = true): LockSession.AfterAnswer? =
+    fun answer(context: Context, button: Int, card: CardSync.CardKey, countsForSession: Boolean = true): Boolean =
         synchronized(answerLock) {
-            val anki = AnkiDroidHelper(context)
-            val localState = anki.storedState?.takeIf { it.hasCard() }
-            if (localState == null || CardSync.CardKey(localState.noteID, localState.cardOrd) != card) {
+            val now = System.currentTimeMillis()
+            val state = AnkiDroidHelper(context).storedState?.takeIf { it.hasCard() }
+            if (state == null || keyOf(state) != card) {
                 Log.i(TAG, "answer for note ${card.noteId}, ord ${card.ord} ignored: it isn't the displayed card any more")
-                return null
+                return false
             }
-            Log.i(TAG, "answering note ${localState.noteID}, ord ${localState.cardOrd}")
-            // Measured now, before the AnkiDroid queries below.
-            val timeTaken = ReviewTimer.timeTaken(context, card)
-            val ease = AnswerButtons.easeFor(button, localState.buttonCount)
+            val ease = AnswerButtons.easeFor(button, state.buttonCount)
             if (ease == null) {
-                Log.w(TAG, "button $button is not valid for a card with ${localState.buttonCount} buttons")
-                return null
-            }
-            // Also when answered while unlocked (scheduled review): it counts as this session's review.
-            val after = if (countsForSession) LockSession.onAnswered(context) else LockSession.AfterAnswer.SHOW_NEXT
-            // The card may have been reviewed, buried or deleted in AnkiDroid since it was shown: answering it
-            // again would record a second review. Null means it couldn't be checked: answer as before.
-            if (anki.isCardDue(localState.deckId, localState.noteID, localState.cardOrd) == false) {
-                Log.i(TAG, "card no longer due in AnkiDroid, not answering it")
-            } else {
-                Log.i(TAG, "time taken: $timeTaken ms")
-                anki.reviewCard(localState.noteID, localState.cardOrd, ease, timeTaken)
+                Log.w(TAG, "button $button is not valid for a card with ${state.buttonCount} buttons")
+                return false
             }
 
-            // After the session's last review, the next card is stored now but its notification waits for the next lock.
-            CardStateController.showNextCard(context, silent = true)
-            // Only while locked: unlocked (answered from a scheduled review), the lock screen notification stays hidden.
-            // Not with no card left: no next card to announce. The stored card stays if AnkiDroid couldn't be read.
-            if (after == LockSession.AfterAnswer.WAIT_FOR_NEXT_LOCK && LockSession.isLocked(context) && anki.storedState?.hasCard() == true) {
-                // The answered card stays in the notification, with the message in place of its buttons.
-                Notifications.create().showNextCardMessage(context, localState.toCardInfo(), localState.deckName)
+            val timeTaken = ReviewTimer.timeTaken(context, card, now)
+            val added = PendingAnswers.of(context).add(PendingAnswer(card, state.deckId, ease, timeTaken, answeredAt = now))
+            if (added) {
+                Log.i(TAG, "answer for note ${card.noteId}, ord ${card.ord} stored, time taken: $timeTaken ms")
+                // Also when answered while unlocked (scheduled review): it counts as this session's review. The
+                // answer is stored: the session's review is done, however long AnkiDroid takes.
+                if (countsForSession) LockSession.onAnswered(context)
+            } else {
+                Log.i(TAG, "answer for note ${card.noteId}, ord ${card.ord} ignored: it has one, trying to record it now")
             }
-            after
+            AnswerWorker.runNow(context)
+            added
         }
+
+    /**
+     * Gives the pending answers to AnkiDroid ([AnswerRecorder]), then shows the next card: right away, or, once the lock
+     * session's cards are reviewed, at the next lock ("Next card at your next unlock"). With no card left, the
+     * notification is removed.
+     *
+     * Takes as long as AnkiDroid does: call it outside a broadcast.
+     *
+     * @return whether no answer is left; otherwise AnkiDroid can't be used now, and they are kept for the next call
+     */
+    fun recordAnswers(context: Context): Boolean = CardStateController.exclusively {
+        try {
+            val answers = PendingAnswers.of(context)
+            if (answers.all().isNotEmpty()) {
+                AnswerRecorder(answers, AnkiDroidReviews(context)).record()
+                val settled = answers.all().filter { it.state == PendingAnswer.State.SETTLED }.map { it.card }.toSet()
+                if (settled.isNotEmpty() && showCardAfter(context, settled)) answers.remove(settled)
+            }
+            answers.all().isEmpty()
+        } catch (e: Exception) {
+            Log.e(TAG, "could not record the answers", e)
+            false
+        }
+    }
+
+    /** Shows the next card in place of one of the [settled] ones. Returns false if AnkiDroid can't tell which one it is. */
+    private fun showCardAfter(context: Context, settled: Set<CardSync.CardKey>): Boolean {
+        val answered = AnkiDroidHelper(context).storedState?.takeIf { it.hasCard() && keyOf(it) in settled }
+        if (answered == null) {
+            // Another card is displayed already.
+            return true
+        }
+
+        // After the session's last review, the next card is stored now but its notification waits for the next lock.
+        val next = CardStateController.showNextCard(context, silent = true)
+        // Only while locked: unlocked (answered from a scheduled review), the lock screen notification stays hidden.
+        // Not with no card left: no next card to announce. The stored card stays if AnkiDroid couldn't be read.
+        if (LockSession.isWaitingForNextLock(context) && LockSession.isLocked(context) && next != CardStateController.NextCard.NONE_LEFT) {
+            // The answered card stays in the notification, with the message in place of its buttons.
+            Notifications.create().showNextCardMessage(context, answered.toCardInfo(), answered.deckName)
+        }
+        return next != CardStateController.NextCard.UNKNOWN
+    }
+
+    /** [AnswerRecorder]'s view of AnkiDroid. */
+    private class AnkiDroidReviews(context: Context) : AnswerRecorder.Reviews {
+        private val anki = AnkiDroidHelper(context)
+
+        override fun isDue(answer: PendingAnswer): Boolean? {
+            val due = anki.isCardDue(answer.deckId, answer.card.noteId, answer.card.ord)
+            Log.i(TAG, "${describe(answer)}: still due in AnkiDroid: ${due ?: "unknown"}")
+            return due
+        }
+
+        override fun send(answer: PendingAnswer, beforeSending: () -> Unit): AnswerOutcome {
+            val outcome = try {
+                anki.reviewCard(answer.card.noteId, answer.card.ord, answer.ease, answer.timeTakenMs, beforeSending)
+            } catch (e: Exception) {
+                Log.e(TAG, "${describe(answer)}: not sent", e)
+                throw e
+            }
+            Log.i(TAG, "${describe(answer)}: $outcome")
+            return outcome
+        }
+
+        private fun describe(answer: PendingAnswer): String {
+            val age = (System.currentTimeMillis() - answer.answeredAt) / 1000
+            return "answer for note ${answer.card.noteId}, ord ${answer.card.ord}, given $age s ago (${answer.state})"
+        }
+    }
 
     /**
      * [intent], an answer button's, for [card]. The card is in the intent data, so each card gets its own
@@ -155,6 +215,8 @@ object CardReview {
             (CardWallpaperService.isActive(context) || LockScreenPicture.isActive(context))
 
     private fun key(noteId: Long, ord: Int) = "$noteId:$ord"
+
+    private fun keyOf(state: StoredState) = CardSync.CardKey(state.noteID, state.cardOrd)
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

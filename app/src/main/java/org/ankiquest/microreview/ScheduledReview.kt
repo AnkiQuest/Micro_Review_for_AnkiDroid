@@ -97,7 +97,7 @@ object ScheduledReview {
 
     fun showNextPage(context: Context) = showPage(context, 1)
 
-    /** An answer button for [card]: reviews it like the lock screen notification, then removes this notification. */
+    /** An answer button for [card]: takes it like the lock screen notification, then removes this notification. */
     fun answer(context: Context, button: Int, card: CardSync.CardKey) {
         // Not the started card any more: it was answered or changed elsewhere, don't answer the new one blindly.
         if (startedCard(context) != null) CardReview.answer(context, button, card)
