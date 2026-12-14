@@ -184,9 +184,10 @@ class StandardCardWidget : AppWidgetProvider() {
         private fun endReview(context: Context) {
             prefs(context).edit().putLong(KEY_ACTIVE_UNTIL, 0).apply()
             context.getSystemService(AlarmManager::class.java).cancel(timeoutIntent(context))
-            // The card was left unanswered: the time spent on it doesn't count. While locked, the timer belongs to
-            // the lock screen.
-            if (!context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) ReviewTimer.clear(context)
+            // The card was left unanswered: the time spent on it doesn't count. While locked with the card wallpaper,
+            // the timer belongs to the lock screen.
+            val locked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            if (!locked || !CardWallpaperService.isActive(context)) ReviewTimer.clear(context)
         }
 
         private fun isReviewing(context: Context) =

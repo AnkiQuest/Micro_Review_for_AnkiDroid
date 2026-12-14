@@ -191,18 +191,34 @@ class ReviewScenariosTest {
     }
 
     @Test
-    fun answeringACard_sendsTheTimeSinceTheCardWasShown() {
+    fun answeringACard_sendsTheTimeSinceShowAnswer() {
         anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
         select(1)
         start()
 
-        // Without the lock screen wallpaper (reset by the test run), the timer starts when the card is posted.
+        // Without the lock screen wallpaper (reset by the test run), the time the card waited doesn't count.
+        SystemClock.sleep(3_000)
+        press(Notifications.ACTION_SHOW_ANSWER)
+        waitUntil { CardReview.isAnswerRevealed(context, storedState().toCardInfo()) }
         SystemClock.sleep(1_000)
         pressAnswer("ACTION_BUTTON_3")
         waitUntil { anki.answers.isNotEmpty() }
 
         val timeTaken = anki.timesTaken.single()
-        assertTrue("time taken: $timeTaken ms", timeTaken in 1_000L..10_000L)
+        assertTrue("time taken: $timeTaken ms", timeTaken in 1_000L until 3_000L)
+    }
+
+    @Test
+    fun answeringWithoutShowAnswer_sendsNoTime() {
+        anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
+        select(1)
+        start()
+
+        SystemClock.sleep(1_000)
+        pressAnswer("ACTION_BUTTON_3")
+        waitUntil { anki.answers.isNotEmpty() }
+
+        assertEquals(listOf(0L), anki.timesTaken)
     }
 
     @Test
@@ -394,7 +410,8 @@ class ReviewScenariosTest {
         assertEquals("Anki • Spanish", prompt.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         assertEquals(context.getString(R.string.start), prompt.actions.single().title.toString())
 
-        // The lock screen notification's timer runs since the card was posted: Start restarts it.
+        // A timer already runs for the card: Start restarts it.
+        ReviewTimer.onCardSeen(context, displayedCard())
         SystemClock.sleep(2_000)
         press(ScheduledReview.ACTION_START)
         waitUntil { scheduledNotificationOrNull()?.actions.isNullOrEmpty() }
@@ -740,7 +757,8 @@ class ReviewScenariosTest {
         select(1)
         start()
 
-        // Without the wallpaper, the timer also starts when the card is posted: Start review restarts it.
+        // "Show answer" in the notification started the timer: Start review restarts it.
+        CardReview.revealAnswer(context)
         SystemClock.sleep(3_000)
         pressWidget(StandardCardWidget.ACTION_START)
         // The widget handles taps in the background: wait until Start is handled.
