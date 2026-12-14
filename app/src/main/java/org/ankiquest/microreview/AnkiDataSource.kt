@@ -43,8 +43,13 @@ interface AnkiDataSource {
      */
     fun dueCardKeys(deckId: Long, limit: Int): List<CardSync.CardKey>
 
-    /** Records an answer. [ease] is 1 to the card's button count. */
-    fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long)
+    /**
+     * Records an answer. [ease] is 1 to the card's button count. AnkiDroid also reports some answers it refused as
+     * [AnswerOutcome.RECORDED] ([StudyQueue]).
+     *
+     * @throws AnkiQueryException if AnkiDroid can't be used: nothing was sent
+     */
+    fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long): AnswerOutcome
 
     /** The deck selected in AnkiDroid (the one its study screen shows), or null if it can't be read. */
     fun selectedDeck(): Long?
@@ -161,7 +166,7 @@ class ContentProviderAnkiData(private val context: Context) : AnkiDataSource {
         }
     }
 
-    override fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long) {
+    override fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long): AnswerOutcome {
         val app = queryApp()
         val values = ContentValues().apply {
             put(AnkiDroidContract.ReviewInfo.NOTE_ID, noteId)
@@ -169,7 +174,13 @@ class ContentProviderAnkiData(private val context: Context) : AnkiDataSource {
             put(AnkiDroidContract.ReviewInfo.EASE, ease)
             put(AnkiDroidContract.ReviewInfo.TIME_TAKEN, timeTakenMs)
         }
-        context.contentResolver.update(AnkiDroidContract.ReviewInfo.contentUri(app), values, null, null)
+        return try {
+            AnswerOutcome.of(context.contentResolver.update(AnkiDroidContract.ReviewInfo.contentUri(app), values, null, null))
+        } catch (e: RuntimeException) {
+            // Permission revoked, API turned off, collection not open: refused before the card was answered.
+            Log.e(TAG, "Could not answer card $noteId/$cardOrd", e)
+            AnswerOutcome.NOT_RECORDED
+        }
     }
 
     override fun selectedDeck(): Long? {

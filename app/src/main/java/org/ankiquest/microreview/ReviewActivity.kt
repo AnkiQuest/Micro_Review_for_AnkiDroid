@@ -145,10 +145,13 @@ class ReviewActivity : ComponentActivity() {
                 try {
                     CardReview.answer(applicationContext, button, CardSync.CardKey(current.card.noteID, current.card.cardOrd))
                 } catch (e: Exception) {
-                    // AnkiDroid unavailable (uninstalled, API disabled, permission revoked): the card stays.
+                    // The answer couldn't be stored: the card stays.
                     Log.e("Notifications", "answering from the review screen failed", e)
                     answered = false
                 }
+                // Wait for the next card. If AnkiDroid is unavailable (uninstalled, API disabled, permission revoked),
+                // the card stays and AnswerWorker tries again.
+                CardReview.recordAnswers(applicationContext)
                 currentState()
             }
             // No card left: the review is over.

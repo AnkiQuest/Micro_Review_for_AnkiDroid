@@ -6,7 +6,7 @@ Micro Review for AnkiDroid ("the app") lets you review the flashcards of the Ank
 
 ## Data the app uses
 
-- **Your flashcards and reviews**: the app reads the cards of the decks you select, and records your answers, through the official API of AnkiDroid installed on your phone. This data stays in AnkiDroid, on your phone. The app keeps no copy, except the card currently shown (its question and answer), so that it can be displayed after a restart.
+- **Your flashcards and reviews**: the app reads the cards of the decks you select, and records your answers, through the official API of AnkiDroid installed on your phone. This data stays in AnkiDroid, on your phone. The app keeps no copy, except the card currently shown (its question and answer), so that it can be displayed after a restart, and an answer you just gave, until AnkiDroid has recorded it.
 - **Your settings**: selected decks and their order, review settings, lock screen style and the background picture you choose. They are stored in the app's private storage on your phone, and included in Android's backup of the app if you have backups turned on.
 
 ## Data the app does not collect

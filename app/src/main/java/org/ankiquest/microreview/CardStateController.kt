@@ -18,46 +18,61 @@ object CardStateController {
     private val lock = Any()
     private val background = Executors.newSingleThreadExecutor()
 
+    /** What [showNextCard] found. */
+    enum class NextCard {
+        SHOWN,
+        NONE_LEFT,
+
+        /** AnkiDroid can't be read. */
+        UNKNOWN,
+    }
+
+    /**
+     * Runs [task] while no check or rotation runs. Recording an answer needs it: a due-card query at the wrong moment
+     * makes AnkiDroid refuse the answer ([StudyQueue]).
+     */
+    fun <T> exclusively(task: () -> T): T = synchronized(lock) { task() }
+
     /**
      * Shows the next card from the selected decks. With no card left, the notification is removed: the review is
      * over, and the lock screen and the app show "Bravo".
-     *
-     * @return the card now shown, or null if there is none (or AnkiDroid can't be read)
      */
     @JvmStatic
-    fun showNextCard(context: Context, silent: Boolean): CardInfo? = synchronized(lock) {
+    fun showNextCard(context: Context, silent: Boolean): NextCard = synchronized(lock) {
         val anki = AnkiDroidHelper(context)
         val deckIds = DeckSelection.load(context)
         val card = try {
             anki.queryNextCard(deckIds)
         } catch (e: AnkiQueryException) {
             // Not "Bravo": the next card is unknown. The displayed (just answered) card stays stored, without its
-            // notification so it isn't offered again; the next sync shows the actual next card.
+            // notification so it isn't offered again; the next try, or sync, shows the actual next card.
             Log.e(TAG, "AnkiDroid can't be read, the next card is unknown", e)
             cancelNotification(context)
-            return null
+            return NextCard.UNKNOWN
         }
 
         if (card != null) {
             showCard(context, anki, card, silent)
-        } else {
-            storeDone(context, anki, deckIds)
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.cancel(Notifications.NOTIFICATION_ID)
+            return NextCard.SHOWN
         }
-        card
+        storeDone(context, anki, deckIds)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(Notifications.NOTIFICATION_ID)
+        NextCard.NONE_LEFT
     }
 
     /**
      * Brings the displayed card in line with AnkiDroid: shows the actual next card if the displayed one was
      * reviewed, edited or removed in AnkiDroid (or the deck order changed), "Bravo" if no card is left, and posts
-     * the notification again if it disappeared (reboot, swiped away). Reviewing starts when the first deck is
+     * the notification again if it disappeared (reboot, swiped away). The pending answers are recorded first: until
+     * then, AnkiDroid's next card may be one the user answered. Reviewing starts when the first deck is
      * selected (the first card comes with an alert) and stops when no deck is selected any more.
      *
      * @param alertOnNewCards whether to alert (sound) when a card shows up after "Bravo"
      */
     @JvmStatic
     fun syncWithAnkiDroid(context: Context, alertOnNewCards: Boolean = false): CardSync.Action = synchronized(lock) {
+        CardReview.recordAnswers(context)
         val anki = AnkiDroidHelper(context)
         val state = anki.storedState
         val deckIds = DeckSelection.load(context)
@@ -170,6 +185,7 @@ object CardStateController {
         if (post(context, card, card.deckName, silent)) {
             ReviewTimer.onCardShown(context, CardSync.CardKey(card.noteID, card.cardOrd))
         }
+        StandardCardWidget.onCardShown(context, CardSync.CardKey(card.noteID, card.cardOrd))
     }
 
     private fun showDone(context: Context, anki: AnkiDroidHelper, deckIds: List<Long>, silent: Boolean) {

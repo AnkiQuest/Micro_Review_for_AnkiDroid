@@ -87,15 +87,33 @@ class FakeAnkiDataSource : AnkiDataSource {
         dueCards[deckId].orEmpty().take(limit).map { CardSync.CardKey(it.noteId, it.ord) }
     }
 
-    override fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long) = synchronized(this) {
+    /** What happens to the answers: by default they are recorded. */
+    enum class AnswerFault {
+        NONE,
+
+        /** The update returns 0: nothing is recorded. */
+        REFUSED,
+
+        /** The answer is recorded, then the due-card queries fail ([cardQueriesFail]). */
+        QUERIES_FAIL_AFTERWARDS,
+    }
+
+    @Volatile
+    var answerFault = AnswerFault.NONE
+
+    override fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long): AnswerOutcome = synchronized(this) {
+        if (answerFault == AnswerFault.REFUSED) return AnswerOutcome.NOT_RECORDED
         val top = queueDeck?.let { dueCards[it]?.firstOrNull() }
         if (queueDeck != null && (top?.noteId != noteId || top.ord != cardOrd)) {
             _refused.add(Answer(noteId, cardOrd, ease))
-            return@synchronized
+            // AnkiDroid's ContentProvider swallows the error.
+            return AnswerOutcome.RECORDED
         }
         _answers.add(Answer(noteId, cardOrd, ease))
         _timesTaken.add(timeTakenMs)
         dueCards.values.forEach { cards -> cards.removeAll { it.noteId == noteId && it.ord == cardOrd } }
+        if (answerFault == AnswerFault.QUERIES_FAIL_AFTERWARDS) cardQueriesFail = true
+        AnswerOutcome.RECORDED
     }
 
     override fun selectedDeck(): Long = synchronized(this) { selected }

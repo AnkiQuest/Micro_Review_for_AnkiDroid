@@ -51,7 +51,7 @@ Micro Review for AnkiDroid is an extension app for the AnkiDroid flashcard app. 
 
 - **Report an issue**: Settings › Help opens a new GitHub issue with your phone model, Android version and app versions already filled in. You can check and edit everything before sending it.
 
-- **Seamless integration**: the app doesn't store your decks, cards or reviews. Everything happens in your AnkiDroid app, through its official API, and each answer is recorded there with the time you spent on the card, as if you had reviewed it in AnkiDroid.
+- **Seamless integration**: the app doesn't store your decks, cards or reviews. Everything happens in your AnkiDroid app, through its official API, and each answer is recorded there with the time you spent on the card (counted from your first tap on it without the lock screen wallpaper), as if you had reviewed it in AnkiDroid.
 
 
 ## Getting Started

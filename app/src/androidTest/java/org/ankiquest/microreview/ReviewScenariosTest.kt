@@ -57,7 +57,7 @@ class ReviewScenariosTest {
         listOf(AnkiDroidHelper.STATE_DB, "com.ankidroid.companion.lock_session", "com.ankidroid.companion.card_review",
             "com.ankidroid.companion.review_settings", "com.ankidroid.companion.review_timer",
             "com.ankidroid.companion.scheduled_review", "com.ankidroid.companion.scheduled_review_settings",
-            "com.ankidroid.companion.card_widget").forEach {
+            "com.ankidroid.companion.card_widget", "com.ankidroid.companion.pending_answers").forEach {
             context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit()
         }
         notificationManager().cancel(Notifications.NOTIFICATION_ID)
@@ -191,18 +191,34 @@ class ReviewScenariosTest {
     }
 
     @Test
-    fun answeringACard_sendsTheTimeSinceTheCardWasShown() {
+    fun answeringACard_sendsTheTimeSinceShowAnswer() {
         anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
         select(1)
         start()
 
-        // Without the lock screen wallpaper (reset by the test run), the timer starts when the card is posted.
+        // Without the lock screen wallpaper (reset by the test run), the time the card waited doesn't count.
+        SystemClock.sleep(3_000)
+        press(Notifications.ACTION_SHOW_ANSWER)
+        waitUntil { CardReview.isAnswerRevealed(context, storedState().toCardInfo()) }
         SystemClock.sleep(1_000)
         pressAnswer("ACTION_BUTTON_3")
         waitUntil { anki.answers.isNotEmpty() }
 
         val timeTaken = anki.timesTaken.single()
-        assertTrue("time taken: $timeTaken ms", timeTaken in 1_000L..10_000L)
+        assertTrue("time taken: $timeTaken ms", timeTaken in 1_000L until 3_000L)
+    }
+
+    @Test
+    fun answeringWithoutShowAnswer_sendsNoTime() {
+        anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
+        select(1)
+        start()
+
+        SystemClock.sleep(1_000)
+        pressAnswer("ACTION_BUTTON_3")
+        waitUntil { anki.answers.isNotEmpty() }
+
+        assertEquals(listOf(0L), anki.timesTaken)
     }
 
     @Test
@@ -394,7 +410,8 @@ class ReviewScenariosTest {
         assertEquals("Anki • Spanish", prompt.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         assertEquals(context.getString(R.string.start), prompt.actions.single().title.toString())
 
-        // The lock screen notification's timer runs since the card was posted: Start restarts it.
+        // A timer already runs for the card: Start restarts it.
+        ReviewTimer.onCardSeen(context, displayedCard())
         SystemClock.sleep(2_000)
         press(ScheduledReview.ACTION_START)
         waitUntil { scheduledNotificationOrNull()?.actions.isNullOrEmpty() }
@@ -530,16 +547,57 @@ class ReviewScenariosTest {
         select(1)
         start()
         // The answer itself goes through; only the queries for the next card fail.
-        anki.cardQueriesFail = true
+        anki.answerFault = FakeAnkiDataSource.AnswerFault.QUERIES_FAIL_AFTERWARDS
 
         pressAnswer("ACTION_BUTTON_3")
         waitUntil { anki.answers.isNotEmpty() && notificationManager().activeNotifications.none { it.id == Notifications.NOTIFICATION_ID } }
 
         assertTrue(storedState().hasCard())
+        anki.answerFault = FakeAnkiDataSource.AnswerFault.NONE
         anki.cardQueriesFail = false
-        assertEquals(CardSync.Action.SHOW_NEXT, CardStateController.syncWithAnkiDroid(context))
+        CardStateController.syncWithAnkiDroid(context)
         assertEquals(11L, storedState().noteID)
         assertEquals(listOf(FakeAnkiDataSource.Answer(10, 0, ease = 3)), anki.answers)
+    }
+
+    @Test
+    fun cardQueriesFailBeforeAnAnswer_itIsKept_andTheNextSyncRecordsIt() {
+        assertAnswerKeptUntilTheNextSync(fail = { anki.cardQueriesFail = true }, recover = { anki.cardQueriesFail = false })
+    }
+
+    @Test
+    fun answerRefusedByAnkiDroid_isKept_andTheNextSyncRecordsIt() {
+        assertAnswerKeptUntilTheNextSync(
+            fail = { anki.answerFault = FakeAnkiDataSource.AnswerFault.REFUSED },
+            recover = { anki.answerFault = FakeAnkiDataSource.AnswerFault.NONE },
+        )
+    }
+
+    private fun assertAnswerKeptUntilTheNextSync(fail: () -> Unit, recover: () -> Unit) {
+        anki.deck(
+            1, "Spanish",
+            FakeAnkiDataSource.Card(10, question = "Hola"),
+            FakeAnkiDataSource.Card(11, question = "Adiós"),
+        )
+        select(1)
+        start()
+        fail()
+
+        pressAnswer("ACTION_BUTTON_3")
+        val pending = PendingAnswers.of(context)
+        waitUntil { pending.all().isNotEmpty() }
+        assertFalse(CardReview.recordAnswers(context))
+        // Another answer to the same card doesn't replace the first one.
+        pressAnswer("ACTION_BUTTON_1")
+        SystemClock.sleep(1_500)
+        assertTrue(anki.answers.isEmpty())
+        assertEquals(10L, storedState().noteID)
+
+        recover()
+        CardStateController.syncWithAnkiDroid(context)
+        assertEquals(listOf(FakeAnkiDataSource.Answer(10, 0, ease = 3)), anki.answers)
+        assertEquals(11L, storedState().noteID)
+        assertTrue(pending.all().isEmpty())
     }
 
     @Test
@@ -740,7 +798,8 @@ class ReviewScenariosTest {
         select(1)
         start()
 
-        // Without the wallpaper, the timer also starts when the card is posted: Start review restarts it.
+        // "Show answer" in the notification started the timer: Start review restarts it.
+        CardReview.revealAnswer(context)
         SystemClock.sleep(3_000)
         pressWidget(StandardCardWidget.ACTION_START)
         // The widget handles taps in the background: wait until Start is handled.

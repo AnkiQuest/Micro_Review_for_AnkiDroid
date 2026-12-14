@@ -117,15 +117,14 @@ object LockSession {
         return Unlock(hide, rotate, wasLocked, openReview)
     }
 
-    /** A card was answered from the notification. Returns what to do next. */
-    fun onAnswered(context: Context): AfterAnswer {
+    /** A card was answered from the notification: the session's last one waits for the next lock ([isWaitingForNextLock]). */
+    fun onAnswered(context: Context) {
         val answers = prefs(context).getInt(KEY_ANSWERS, 0) + 1
         val after = afterAnswer(CardWallpaperService.isActive(context), answers, ReviewSettings.cardsPerUnlock(context))
         prefs(context).edit()
             .putInt(KEY_ANSWERS, answers)
             .apply { if (after == AfterAnswer.WAIT_FOR_NEXT_LOCK) putBoolean(KEY_WAITING, true) }
             .apply()
-        return after
     }
 
     /** Whether the card notification may be posted now ([mayPost] with the current state). */
