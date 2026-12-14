@@ -21,7 +21,8 @@ val uploadStorePassword: String? = providers.gradleProperty("microreviewUploadSt
 
 android {
     namespace = "org.ankiquest.microreview"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "org.ankiquest.microreview"
