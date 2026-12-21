@@ -14,6 +14,35 @@ class AnswerRecorderTest {
     private val other = good.copy(card = CardSync.CardKey(11, 0))
 
     @Test
+    fun legacyWaitingAnswerNeverReplaysAgainstAnUnidentifiedProvider() {
+        // Old format carries no provider identity. The selected app may now be a different collection
+        // with the same note, ordinal and deck IDs.
+        val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:WAITING").single()
+        tap(legacy)
+        ankiDroid.due = { true }
+
+        record()
+
+        assertEquals(emptyList<CardSync.CardKey>(), ankiDroid.recorded)
+        assertEquals(listOf(legacy), answers().all())
+        assertEquals(0, ankiDroid.dueChecks)
+    }
+
+    @Test
+    fun legacySendingAnswerNeverSettlesAgainstAnUnidentifiedProvider() {
+        // The current provider's due list cannot establish the outcome of an older, unbound write.
+        val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:SENDING").single()
+        tap(legacy)
+        ankiDroid.due = { false }
+
+        record()
+
+        assertEquals(listOf(legacy), answers().all())
+        assertEquals(emptyList<CardSync.CardKey>(), ankiDroid.recorded)
+        assertEquals(0, ankiDroid.dueChecks)
+    }
+
+    @Test
     fun answerIsRecordedOnceAndSettled() {
         tap(good)
         record()
@@ -152,12 +181,16 @@ class AnswerRecorderTest {
 
     private class FakeReviews : AnswerRecorder.Reviews {
         val recorded = mutableListOf<CardSync.CardKey>()
+        var dueChecks = 0
         var due: (PendingAnswer) -> Boolean? = { true }
         var refuses: (PendingAnswer) -> Boolean = { false }
         var beforeUpdate: () -> Unit = {}
         var afterUpdate: () -> AnswerOutcome = { AnswerOutcome.RECORDED }
 
-        override fun isDue(answer: PendingAnswer) = due(answer)
+        override fun isDue(answer: PendingAnswer): Boolean? {
+            dueChecks++
+            return due(answer)
+        }
 
         override fun send(answer: PendingAnswer, beforeSending: () -> Unit): AnswerOutcome {
             beforeUpdate()
