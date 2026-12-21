@@ -56,13 +56,22 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
     /** Sends [answer] if it may be. Returns its new state. */
     private fun stateAfter(answer: PendingAnswer): State {
         // Reviewed, buried or deleted in AnkiDroid since it was shown: answering it would record a second review.
+        if (!matchesOrigin(answer)) {
+            return answer.state
+        }
         val due = reviews.isDue(answer) ?: return answer.state
+        if (!matchesOrigin(answer)) {
+            return answer.state
+        }
         if (!due || answer.state == State.SENDING) {
             return State.SETTLED
         }
 
         val outcome = try {
-            reviews.send(answer) { answers.setState(answer.card, State.SENDING) }
+            reviews.send(answer) {
+                check(matchesOrigin(answer)) { "Flashcard app changed before send" }
+                answers.setState(answer.card, State.SENDING)
+            }
         } catch (e: Exception) {
             AnswerOutcome.NOT_RECORDED
         }
@@ -72,4 +81,8 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
             AnswerOutcome.UNKNOWN -> State.SENDING
         }
     }
+
+    /** Legacy records retain their historical selected-app behavior. */
+    private fun matchesOrigin(answer: PendingAnswer): Boolean =
+        answer.card.origin?.let { it == reviews.currentOrigin() } ?: true
 }
