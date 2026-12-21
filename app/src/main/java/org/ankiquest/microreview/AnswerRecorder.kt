@@ -38,6 +38,9 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
 
     /** AnkiDroid, as far as answering goes. */
     interface Reviews {
+        /** The verified origin of the currently chosen app, not an arbitrary provider authority. */
+        fun currentOrigin(): String? = null
+
         /** Whether the card is still due, or null if AnkiDroid can't tell now. */
         fun isDue(answer: PendingAnswer): Boolean?
 

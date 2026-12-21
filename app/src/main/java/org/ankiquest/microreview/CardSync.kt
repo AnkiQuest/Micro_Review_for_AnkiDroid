@@ -5,8 +5,8 @@ package org.ankiquest.microreview
  * reviewed, edited or removed. Kept free of Android dependencies so it can be unit tested.
  */
 object CardSync {
-    /** Identifies a card: a note and the card's ordinal in that note. */
-    data class CardKey(val noteId: Long, val ord: Int)
+    /** Identifies a card by its verified app, note and ordinal. Old stored answers have no app. */
+    data class CardKey @JvmOverloads constructor(val noteId: Long, val ord: Int, val origin: String? = null)
 
     enum class Action {
         /** The displayed card is still the right one. */

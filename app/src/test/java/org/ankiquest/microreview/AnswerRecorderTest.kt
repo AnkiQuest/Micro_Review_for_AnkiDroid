@@ -14,32 +14,30 @@ class AnswerRecorderTest {
     private val other = good.copy(card = CardSync.CardKey(11, 0))
 
     @Test
-    fun legacyWaitingAnswerNeverReplaysAgainstAnUnidentifiedProvider() {
-        // Old format carries no provider identity. The selected app may now be a different collection
-        // with the same note, ordinal and deck IDs.
+    fun legacyWaitingAnswerReplaysOnSelectedApp() {
         val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:WAITING").single()
         tap(legacy)
         ankiDroid.due = { true }
 
         record()
+        record()
 
-        assertEquals(emptyList<CardSync.CardKey>(), ankiDroid.recorded)
-        assertEquals(listOf(legacy), answers().all())
-        assertEquals(0, ankiDroid.dueChecks)
+        assertEquals(listOf(legacy.card), ankiDroid.recorded)
+        assertEquals(State.SETTLED, stateOf(legacy))
+        assertEquals(1, ankiDroid.dueChecks)
     }
 
     @Test
-    fun legacySendingAnswerNeverSettlesAgainstAnUnidentifiedProvider() {
-        // The current provider's due list cannot establish the outcome of an older, unbound write.
+    fun legacySendingAnswerSettlesWithoutRetry() {
         val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:SENDING").single()
         tap(legacy)
         ankiDroid.due = { false }
 
         record()
 
-        assertEquals(listOf(legacy), answers().all())
+        assertEquals(State.SETTLED, stateOf(legacy))
         assertEquals(emptyList<CardSync.CardKey>(), ankiDroid.recorded)
-        assertEquals(0, ankiDroid.dueChecks)
+        assertEquals(1, ankiDroid.dueChecks)
     }
 
     @Test
