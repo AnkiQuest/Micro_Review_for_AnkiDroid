@@ -115,6 +115,9 @@ object CardReview {
     private class AnkiDroidReviews(context: Context) : AnswerRecorder.Reviews {
         private val anki = AnkiDroidHelper(context)
 
+        /** Displayed cards don't carry an origin yet, so no stored answer has one to compare. */
+        override fun currentOrigin(): String? = null
+
         override fun isDue(answer: PendingAnswer): Boolean? {
             val due = anki.isCardDue(answer.deckId, answer.card.noteId, answer.card.ord)
             Log.i(TAG, "${describe(answer)}: still due in AnkiDroid: ${due ?: "unknown"}")

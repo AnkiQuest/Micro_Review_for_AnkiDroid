@@ -185,6 +185,8 @@ class AnswerRecorderTest {
         var beforeUpdate: () -> Unit = {}
         var afterUpdate: () -> AnswerOutcome = { AnswerOutcome.RECORDED }
 
+        override fun currentOrigin(): String? = null
+
         override fun isDue(answer: PendingAnswer): Boolean? {
             dueChecks++
             return due(answer)

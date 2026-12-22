@@ -81,13 +81,16 @@ class PendingAnswers(private val store: PendingAnswerStore) {
 
         private const val SEPARATOR = ":"
 
+        /** The origin comes last and may contain [SEPARATOR]. */
+        private const val MAX_FIELDS = 8
+
         fun encode(answers: List<PendingAnswer>): String = answers.joinToString("\n") {
             val fields = listOf(it.card.noteId, it.card.ord, it.deckId, it.ease, it.timeTakenMs, it.answeredAt, it.state)
             (fields + listOfNotNull(it.card.origin)).joinToString(SEPARATOR)
         }
 
         fun decode(text: String): List<PendingAnswer> = text.lines().filter { it.isNotEmpty() }.map { line ->
-            val fields = line.split(SEPARATOR)
+            val fields = line.split(SEPARATOR, limit = MAX_FIELDS)
             PendingAnswer(
                 card = CardSync.CardKey(fields[0].toLong(), fields[1].toInt(), fields.getOrNull(7)),
                 deckId = fields[2].toLong(),

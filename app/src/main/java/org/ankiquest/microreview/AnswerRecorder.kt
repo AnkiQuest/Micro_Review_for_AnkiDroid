@@ -38,8 +38,8 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
 
     /** AnkiDroid, as far as answering goes. */
     interface Reviews {
-        /** The verified origin of the currently chosen app, not an arbitrary provider authority. */
-        fun currentOrigin(): String? = null
+        /** The verified origin of the currently chosen app, not an arbitrary provider authority. Null if there is none. */
+        fun currentOrigin(): String?
 
         /** Whether the card is still due, or null if AnkiDroid can't tell now. */
         fun isDue(answer: PendingAnswer): Boolean?
@@ -55,7 +55,6 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
 
     /** Sends [answer] if it may be. Returns its new state. */
     private fun stateAfter(answer: PendingAnswer): State {
-        // Reviewed, buried or deleted in AnkiDroid since it was shown: answering it would record a second review.
         if (!matchesOrigin(answer)) {
             return answer.state
         }
@@ -63,6 +62,7 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
         if (!matchesOrigin(answer)) {
             return answer.state
         }
+        // Reviewed, buried or deleted in AnkiDroid since it was shown: answering it would record a second review.
         if (!due || answer.state == State.SENDING) {
             return State.SETTLED
         }
