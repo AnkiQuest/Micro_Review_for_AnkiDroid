@@ -36,6 +36,12 @@ class PendingAnswersTest {
         assertEquals(stored, PendingAnswers.decode(PendingAnswers.encode(stored)))
         assertEquals(emptyList<PendingAnswer>(), PendingAnswers.decode(PendingAnswers.encode(emptyList())))
     }
+
+    @Test
+    fun appIdentityWithTheSeparatorIsKeptWhole() {
+        val stored = listOf(good.copy(card = CardSync.CardKey(10, 1, "com.ichi2.anki:3f:a0")))
+        assertEquals(stored, PendingAnswers.decode(PendingAnswers.encode(stored)))
+    }
 }
 
 /** What is on disk: it outlives [AnswerRecorder] and [PendingAnswers], like after a process death. */
