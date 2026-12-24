@@ -63,17 +63,15 @@ object ReviewTimer {
     private fun save(context: Context, timer: Started?) {
         val editor = prefs(context).edit().clear()
         if (timer != null) {
-            editor.putString(KEY_CARD, "${timer.card.noteId}:${timer.card.ord}").putLong(KEY_STARTED_AT, timer.startedAt)
+            editor.putString(KEY_CARD, timer.card.encode()).putLong(KEY_STARTED_AT, timer.startedAt)
         }
         editor.apply()
     }
 
     private fun load(context: Context): Started? {
         val prefs = prefs(context)
-        val card = prefs.getString(KEY_CARD, null)?.split(':') ?: return null
-        val noteId = card.getOrNull(0)?.toLongOrNull() ?: return null
-        val ord = card.getOrNull(1)?.toIntOrNull() ?: return null
-        return Started(CardSync.CardKey(noteId, ord), prefs.getLong(KEY_STARTED_AT, 0))
+        val card = prefs.getString(KEY_CARD, null)?.let { CardSync.CardKey.parse(it) } ?: return null
+        return Started(card, prefs.getLong(KEY_STARTED_AT, 0))
     }
 
     private fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

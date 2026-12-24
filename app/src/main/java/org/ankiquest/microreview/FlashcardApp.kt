@@ -70,6 +70,12 @@ sealed interface FlashcardAppState {
     data class Ready(val app: FlashcardApp, val candidates: List<FlashcardApp>) : FlashcardAppState
 }
 
+/** The flashcard app in use, with the signing certificate it was verified with. */
+data class AppInUse(val app: FlashcardApp, val signer: String) {
+    /** Identifies the app: a card or an answer carrying it belongs to this app only. An app update doesn't change it. */
+    val origin: String get() = "${app.packageName}/${signer.lowercase()}"
+}
+
 /**
  * Decides which flashcard app to talk to.
  *
@@ -116,6 +122,23 @@ class FlashcardAppResolver(
             return FlashcardAppState.NeedsChoice(candidates)
         }
         return FlashcardAppState.Ready(default, candidates)
+    }
+
+    /** The app to call and the certificate that verified it, or null when none is usable. */
+    fun inUse(): AppInUse? {
+        val app = (resolve() as? FlashcardAppState.Ready)?.app ?: return null
+        val pin = pins.load()
+        if (pin is StoredChoice.Pinned && pin.app == app) {
+            return AppInUse(app, pin.digest)
+        }
+
+        // The known key, so that a certificate added by a key rotation doesn't change it. A self-built app has none.
+        val digests = installed.signerDigests(app.packageName)
+        val known = (app.key as? SigningKey.BuiltIn)?.sha256.orEmpty()
+        val signer = digests.filter { digest -> known.any { it.equals(digest, ignoreCase = true) } }.minOrNull()
+            ?: digests.minOrNull()
+            ?: return null
+        return AppInUse(app, signer)
     }
 
     /** User picked [app] from the list; pins its current certificate unless the key is built in. */

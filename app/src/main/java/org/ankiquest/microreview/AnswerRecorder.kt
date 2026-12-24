@@ -38,6 +38,9 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
 
     /** AnkiDroid, as far as answering goes. */
     interface Reviews {
+        /** The verified origin of the currently chosen app, not an arbitrary provider authority. Null if there is none. */
+        fun currentOrigin(): String?
+
         /** Whether the card is still due, or null if AnkiDroid can't tell now. */
         fun isDue(answer: PendingAnswer): Boolean?
 
@@ -50,16 +53,36 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
         answers.all().filter { it.state != State.SETTLED }.forEach { answers.setState(it.card, stateAfter(it)) }
     }
 
+    /**
+     * Whether trying again soon can help. Not for the answers given in another app than the one in use: they are kept,
+     * and sent by the first [record] once that app is in use again.
+     */
+    fun hasMoreToDo(): Boolean {
+        val inUse = reviews.currentOrigin()
+        return answers.all().any {
+            it.state == State.SETTLED || it.card.origin == null || inUse == null || it.card.origin == inUse
+        }
+    }
+
     /** Sends [answer] if it may be. Returns its new state. */
     private fun stateAfter(answer: PendingAnswer): State {
-        // Reviewed, buried or deleted in AnkiDroid since it was shown: answering it would record a second review.
+        if (!matchesOrigin(answer)) {
+            return answer.state
+        }
         val due = reviews.isDue(answer) ?: return answer.state
+        if (!matchesOrigin(answer)) {
+            return answer.state
+        }
+        // Reviewed, buried or deleted in AnkiDroid since it was shown: answering it would record a second review.
         if (!due || answer.state == State.SENDING) {
             return State.SETTLED
         }
 
         val outcome = try {
-            reviews.send(answer) { answers.setState(answer.card, State.SENDING) }
+            reviews.send(answer) {
+                check(matchesOrigin(answer)) { "Flashcard app changed before send" }
+                answers.setState(answer.card, State.SENDING)
+            }
         } catch (e: Exception) {
             AnswerOutcome.NOT_RECORDED
         }
@@ -69,4 +92,8 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
             AnswerOutcome.UNKNOWN -> State.SENDING
         }
     }
+
+    /** Legacy records retain their historical selected-app behavior. */
+    private fun matchesOrigin(answer: PendingAnswer): Boolean =
+        answer.card.origin?.let { it == reviews.currentOrigin() } ?: true
 }

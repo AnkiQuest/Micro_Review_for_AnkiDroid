@@ -50,7 +50,8 @@ class PendingAnswers(private val store: PendingAnswerStore) {
 
     fun all(): List<PendingAnswer> = synchronized(lock) { store.load() }
 
-    fun contains(card: CardSync.CardKey): Boolean = all().any { it.card == card }
+    /** Whether [card] has an answer; one stored without its app counts for the card of any app. */
+    fun contains(card: CardSync.CardKey): Boolean = all().any { it.card.covers(card) }
 
     /** Adds [answer]. Returns whether it was added: not if its card has an answer already (a double tap). */
     fun add(answer: PendingAnswer): Boolean = synchronized(lock) {
@@ -81,14 +82,18 @@ class PendingAnswers(private val store: PendingAnswerStore) {
 
         private const val SEPARATOR = ":"
 
+        /** The origin comes last and may contain [SEPARATOR]. */
+        private const val MAX_FIELDS = 8
+
         fun encode(answers: List<PendingAnswer>): String = answers.joinToString("\n") {
-            listOf(it.card.noteId, it.card.ord, it.deckId, it.ease, it.timeTakenMs, it.answeredAt, it.state).joinToString(SEPARATOR)
+            val fields = listOf(it.card.noteId, it.card.ord, it.deckId, it.ease, it.timeTakenMs, it.answeredAt, it.state)
+            (fields + listOfNotNull(it.card.origin)).joinToString(SEPARATOR)
         }
 
         fun decode(text: String): List<PendingAnswer> = text.lines().filter { it.isNotEmpty() }.map { line ->
-            val fields = line.split(SEPARATOR)
+            val fields = line.split(SEPARATOR, limit = MAX_FIELDS)
             PendingAnswer(
-                card = CardSync.CardKey(fields[0].toLong(), fields[1].toInt()),
+                card = CardSync.CardKey(fields[0].toLong(), fields[1].toInt(), fields.getOrNull(7)),
                 deckId = fields[2].toLong(),
                 ease = fields[3].toInt(),
                 timeTakenMs = fields[4].toLong(),

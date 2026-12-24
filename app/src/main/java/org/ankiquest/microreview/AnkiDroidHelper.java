@@ -30,8 +30,21 @@ public class AnkiDroidHelper {
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
 
     public AnkiDroidHelper(Context context) {
+        this(context, null);
+    }
+
+    /**
+     * @param origin the only app to read from and write to ({@link AnkiDataSource#only}); null for the one in use
+     */
+    AnkiDroidHelper(Context context, String origin) {
         mContext = context.getApplicationContext();
-        mSource = AnkiData.source(mContext);
+        AnkiDataSource source = AnkiData.source(mContext);
+        mSource = origin == null ? source : source.only(origin);
+    }
+
+    /** The app in use, or null if none can be used now. */
+    String getOrigin() {
+        return mSource.origin();
     }
 
     /**
@@ -68,6 +81,9 @@ public class AnkiDroidHelper {
         message.put("answer", card.a);
         message.put("button_count", card.buttonCount);
         message.put("deck_name", card.deckName);
+        if (card.origin != null) {
+            message.put("origin", card.origin);
+        }
         JSONObject js = new JSONObject(message);
 
         cardsDb.edit().putString(KEY_CURRENT_STATE, js.toString()).apply();
@@ -97,6 +113,7 @@ public class AnkiDroidHelper {
             state.answer = json.optString("answer", "");
             state.buttonCount = json.optInt("button_count", 4);
             state.deckName = json.optString("deck_name", "");
+            state.origin = json.has("origin") ? json.getString("origin") : null;
             return state;
         } catch (JSONException e) {
             Log.e("AnkiDroidHelper", "Could not read the stored state", e);
@@ -204,7 +221,7 @@ public class AnkiDroidHelper {
                     }
                     return cards;
                 },
-                card -> new CardSync.CardKey(card.noteID, card.cardOrd));
+                CardInfo::key);
     }
 
     private static Integer dueCount(Map<Long, int[]> counts, long deckId) {

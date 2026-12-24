@@ -15,6 +15,13 @@ public class CardInfo {
     JSONArray fileNames;
     ArrayList<Uri> soundUris = null;
 
+    /** The app it was read from ({@link AppInUse#getOrigin()}), or null if an older version stored it. */
+    String origin = null;
+
+    CardSync.CardKey key() {
+        return new CardSync.CardKey(noteID, cardOrd, origin);
+    }
+
     public synchronized void addSoundUri(Uri path) {
         Uri uri = path;//Uri.fromFile(new File(path));
 

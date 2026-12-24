@@ -70,6 +70,26 @@ class CardSyncTest {
     }
 
     @Test
+    fun sameCardIdentifiersInAnotherAppAreAnotherCard() {
+        val inA = cardA.copy(origin = "app.a/k")
+        assertEquals(Action.NONE, decide(displayed = inA, next = inA))
+        assertEquals(Action.SHOW_NEXT, decide(displayed = inA, next = cardA.copy(origin = "app.b/k")))
+        // Stored by a version that didn't keep the app: shown again, with its app.
+        assertEquals(Action.SHOW_NEXT, decide(displayed = cardA, next = inA))
+    }
+
+    @Test
+    fun cardKeyTextKeepsTheApp() {
+        val card = cardA.copy(origin = "app.a/k:1")
+        assertEquals(card, CardKey.parse(card.encode()))
+        // Without an app: the text older versions stored.
+        assertEquals("1:0", cardA.encode())
+        assertEquals(cardA, CardKey.parse("1:0"))
+        assertEquals(null, CardKey.parse("1"))
+        assertEquals(null, CardKey.parse(""))
+    }
+
+    @Test
     fun cardEditedInAnkiDroidIsShownAgainWithItsNewText() {
         assertEquals(Action.SHOW_NEXT, decide(nextQuestion = "Question A, corrected"))
     }

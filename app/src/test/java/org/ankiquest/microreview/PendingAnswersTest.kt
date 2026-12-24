@@ -21,6 +21,22 @@ class PendingAnswersTest {
     }
 
     @Test
+    fun answerStoredWithoutItsAppCountsForTheCardOfAnyApp() {
+        val inA = good.copy(card = good.card.copy(origin = "app.a/k"))
+        assertTrue(answers.add(good))
+        assertFalse(answers.add(inA))
+        assertTrue(answers.add(inA.copy(card = inA.card.copy(ord = 0))))
+    }
+
+    @Test
+    fun sameCardIdentifiersOfTwoAppsEachHaveTheirAnswer() {
+        val inA = good.copy(card = good.card.copy(origin = "app.a/k"))
+        assertTrue(answers.add(inA))
+        assertFalse(answers.add(inA))
+        assertTrue(answers.add(good.copy(card = good.card.copy(origin = "app.b/k"))))
+    }
+
+    @Test
     fun answersOfSeveralCardsAreKeptInOrder() {
         answers.add(good)
         answers.add(other)
@@ -35,6 +51,12 @@ class PendingAnswersTest {
         val stored = listOf(good, other.copy(state = State.SENDING), good.copy(deckId = -1, state = State.SETTLED))
         assertEquals(stored, PendingAnswers.decode(PendingAnswers.encode(stored)))
         assertEquals(emptyList<PendingAnswer>(), PendingAnswers.decode(PendingAnswers.encode(emptyList())))
+    }
+
+    @Test
+    fun appIdentityWithTheSeparatorIsKeptWhole() {
+        val stored = listOf(good.copy(card = CardSync.CardKey(10, 1, "com.ichi2.anki:3f:a0")))
+        assertEquals(stored, PendingAnswers.decode(PendingAnswers.encode(stored)))
     }
 }
 

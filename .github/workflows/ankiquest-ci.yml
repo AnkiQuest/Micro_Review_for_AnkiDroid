@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds and tests the app on every pull request and on master.
-# The device tests (app/src/androidTest) are not run: they need an emulator.
+# The device tests (app/src/androidTest) are only compiled: running them needs an emulator.
 # The jobs are AnkiQuest/Infra's shared android-ci workflow.
 name: ankiquest CI
 
@@ -41,3 +41,20 @@ jobs:
     uses: AnkiQuest/Infra/.github/workflows/android-ci.yml@master
     with:
       skip: ${{ needs.changes.outputs.code != 'true' }}
+
+  # The shared job doesn't compile the device tests.
+  device-tests-compile:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew assembleDebugAndroidTest

@@ -41,6 +41,48 @@ class FakeAnkiDataSource : AnkiDataSource {
     /** The user selects [deckId] in AnkiDroid. */
     fun selectInAnkiDroid(deckId: Long) = apply { selectDeck(deckId) }
 
+    /** The app in use: another one is another app with the same decks and cards. Null if none can be used. */
+    @Volatile
+    var appInUse: String? = "app.a/key"
+
+    override fun origin(): String? = appInUse
+
+    override fun only(origin: String): AnkiDataSource = OnlyApp(origin)
+
+    /** Like the real source: without its app in use, reading fails and nothing is recorded. */
+    private inner class OnlyApp(private val app: String) : AnkiDataSource {
+        private val fake = this@FakeAnkiDataSource
+        private val inUse get() = appInUse == app
+
+        override fun origin(): String? = appInUse.takeIf { inUse }
+        override fun only(origin: String): AnkiDataSource = OnlyApp(origin)
+        override fun isPermissionGranted() = inUse
+        override fun deckNames(): Map<Long, String>? = if (inUse) fake.deckNames() else null
+        override fun deckName(deckId: Long): String? = if (inUse) fake.deckName(deckId) else null
+        override fun deckCounts(): Map<Long, IntArray> = if (inUse) fake.deckCounts() else emptyMap()
+        override fun selectedDeck(): Long? = if (inUse) fake.selectedDeck() else null
+        override fun selectDeck(deckId: Long): Boolean = inUse && fake.selectDeck(deckId)
+
+        override fun dueCards(deckId: Long, limit: Int): List<CardInfo> {
+            requireInUse()
+            return fake.dueCards(deckId, limit)
+        }
+
+        override fun dueCardKeys(deckId: Long, limit: Int): List<CardSync.CardKey> {
+            requireInUse()
+            return fake.dueCardKeys(deckId, limit)
+        }
+
+        override fun reviewCard(noteId: Long, cardOrd: Int, ease: Int, timeTakenMs: Long): AnswerOutcome {
+            requireInUse()
+            return fake.reviewCard(noteId, cardOrd, ease, timeTakenMs)
+        }
+
+        private fun requireInUse() {
+            if (!inUse) throw AnkiQueryException("$app is not the app in use")
+        }
+    }
+
     override fun isPermissionGranted() = true
 
     /** Whether the deck queries throw, like a provider error the real source doesn't catch. */
@@ -78,6 +120,7 @@ class FakeAnkiDataSource : AnkiDataSource {
                 q = card.question
                 a = card.answer
                 buttonCount = card.buttonCount
+                origin = appInUse
             }
         }
     }

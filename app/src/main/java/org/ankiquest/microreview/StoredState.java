@@ -9,6 +9,13 @@ public class StoredState {
     int buttonCount = 4;
     String deckName = "";
 
+    /** The app the card was read from ({@link AppInUse#getOrigin()}), or null if an older version stored it. */
+    String origin = null;
+
+    CardSync.CardKey key() {
+        return new CardSync.CardKey(noteID, cardOrd, origin);
+    }
+
     /** False for the "empty" state stored when there is no card to review. */
     boolean hasCard() {
         return !(noteID == -1 && cardOrd == -1);
@@ -24,6 +31,7 @@ public class StoredState {
         card.q = question;
         card.a = answer;
         card.buttonCount = buttonCount;
+        card.origin = origin;
         return card;
     }
 }

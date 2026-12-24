@@ -14,6 +14,33 @@ class AnswerRecorderTest {
     private val other = good.copy(card = CardSync.CardKey(11, 0))
 
     @Test
+    fun legacyWaitingAnswerReplaysOnSelectedApp() {
+        val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:WAITING").single()
+        tap(legacy)
+        ankiDroid.due = { true }
+
+        record()
+        record()
+
+        assertEquals(listOf(legacy.card), ankiDroid.recorded)
+        assertEquals(State.SETTLED, stateOf(legacy))
+        assertEquals(1, ankiDroid.dueChecks)
+    }
+
+    @Test
+    fun legacySendingAnswerSettlesWithoutRetry() {
+        val legacy = PendingAnswers.decode("10:0:5:3:4000:90000:SENDING").single()
+        tap(legacy)
+        ankiDroid.due = { false }
+
+        record()
+
+        assertEquals(State.SETTLED, stateOf(legacy))
+        assertEquals(emptyList<CardSync.CardKey>(), ankiDroid.recorded)
+        assertEquals(1, ankiDroid.dueChecks)
+    }
+
+    @Test
     fun answerIsRecordedOnceAndSettled() {
         tap(good)
         record()
@@ -152,12 +179,18 @@ class AnswerRecorderTest {
 
     private class FakeReviews : AnswerRecorder.Reviews {
         val recorded = mutableListOf<CardSync.CardKey>()
+        var dueChecks = 0
         var due: (PendingAnswer) -> Boolean? = { true }
         var refuses: (PendingAnswer) -> Boolean = { false }
         var beforeUpdate: () -> Unit = {}
         var afterUpdate: () -> AnswerOutcome = { AnswerOutcome.RECORDED }
 
-        override fun isDue(answer: PendingAnswer) = due(answer)
+        override fun currentOrigin(): String? = null
+
+        override fun isDue(answer: PendingAnswer): Boolean? {
+            dueChecks++
+            return due(answer)
+        }
 
         override fun send(answer: PendingAnswer, beforeSending: () -> Unit): AnswerOutcome {
             beforeUpdate()

@@ -22,7 +22,7 @@ object ScheduledReview {
     private const val TAG = "Notifications"
     private const val PREFS = "com.ankidroid.companion.scheduled_review"
 
-    /** The card shown after Start, as "noteId:ord". Absent: the notification shows "Time for a card". */
+    /** The card shown after Start, ([CardSync.CardKey.encode]). Absent: the notification shows "Time for a card". */
     private const val KEY_STARTED_CARD = "started_card"
 
     const val NOTIFICATION_ID = 2
@@ -72,9 +72,9 @@ object ScheduledReview {
     /** Start: shows the question and starts the review timer now. */
     fun start(context: Context) {
         val state = displayedCard(context) ?: return cancel(context)
-        val card = CardSync.CardKey(state.noteID, state.cardOrd)
+        val card = state.key()
         ReviewTimer.restart(context, card)
-        prefs(context).edit().putString(KEY_STARTED_CARD, key(card)).apply()
+        prefs(context).edit().putString(KEY_STARTED_CARD, card.encode()).apply()
         post(context, state, alert = false)
     }
 
@@ -113,7 +113,7 @@ object ScheduledReview {
         val started = prefs(context).getString(KEY_STARTED_CARD, null)
         if (started == null) {
             post(context, AnkiDroidHelper(context).storedState ?: return, alert = false)
-        } else if (started != key(CardSync.CardKey(card.noteID, card.cardOrd))) {
+        } else if (started != card.key().encode()) {
             cancel(context)
         }
     }
@@ -126,7 +126,7 @@ object ScheduledReview {
 
     private fun post(context: Context, state: StoredState, alert: Boolean) {
         val card = state.toCardInfo()
-        val started = prefs(context).getString(KEY_STARTED_CARD, null) == key(CardSync.CardKey(state.noteID, state.cardOrd))
+        val started = prefs(context).getString(KEY_STARTED_CARD, null) == state.key().encode()
         val revealed = started && CardReview.isAnswerRevealed(context, card)
         Notifications.create().showScheduledReview(context, card, state.deckName, started, revealed, alert)
     }
@@ -136,7 +136,7 @@ object ScheduledReview {
     /** The displayed card, if it is the one started in this notification. */
     private fun startedCard(context: Context): StoredState? {
         val state = displayedCard(context) ?: return null
-        return state.takeIf { prefs(context).getString(KEY_STARTED_CARD, null) == key(CardSync.CardKey(it.noteID, it.cardOrd)) }
+        return state.takeIf { prefs(context).getString(KEY_STARTED_CARD, null) == it.key().encode() }
     }
 
     private fun isPosted(context: Context): Boolean =
@@ -146,8 +146,6 @@ object ScheduledReview {
         val intent = Intent(context, NotificationReceiver::class.java).setAction(ACTION_ALARM)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
-
-    private fun key(card: CardSync.CardKey) = "${card.noteId}:${card.ord}"
 
     private fun notificationManager(context: Context) =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

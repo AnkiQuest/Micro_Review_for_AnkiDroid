@@ -139,6 +139,39 @@ class FlashcardAppResolverTest {
     }
 
     @Test
+    fun originTellsTheAppsAndTheirSignersApart() {
+        assertEquals(null, resolver.inUse())
+
+        installed.install(ankiDroid, ANKIDROID_RELEASE_KEY)
+        installed.install(ankiQuest, "aq")
+        val fromAnkiDroid = resolver.inUse()!!.origin
+        resolver.choose(ankiQuest)
+        val fromAnkiQuest = resolver.inUse()!!.origin
+
+        assertEquals("com.ichi2.anki/${ANKIDROID_RELEASE_KEY.lowercase()}", fromAnkiDroid)
+        assertEquals("org.ankiquest.ankidroid/aq", fromAnkiQuest)
+
+        // Signed with another key and chosen again: another app.
+        installed.install(ankiQuest, "other")
+        assertEquals(null, resolver.inUse())
+        resolver.choose(ankiQuest)
+        assertEquals("org.ankiquest.ankidroid/other", resolver.inUse()!!.origin)
+    }
+
+    @Test
+    fun originStaysTheSameWhenTheSigningKeyIsRotated() {
+        installed.install(ankiDroid, ANKIDROID_RELEASE_KEY)
+        installed.install(ankiQuest, "aq")
+        val fromAnkiDroid = resolver.inUse()
+        installed.signers[ankiDroid.packageName] = setOf("00", ANKIDROID_RELEASE_KEY.lowercase())
+        assertEquals(fromAnkiDroid!!.origin, resolver.inUse()!!.origin)
+
+        resolver.choose(ankiQuest)
+        installed.signers[ankiQuest.packageName] = setOf("00", "aq")
+        assertEquals("org.ankiquest.ankidroid/aq", resolver.inUse()!!.origin)
+    }
+
+    @Test
     fun authorityHeldByAnUnexpectedPackageIsRejected() {
         installed.signers[ankiDroid.packageName] = setOf(ANKIDROID_RELEASE_KEY)
         installed.authorities[ankiDroid.authority] = "com.example.squatter"
