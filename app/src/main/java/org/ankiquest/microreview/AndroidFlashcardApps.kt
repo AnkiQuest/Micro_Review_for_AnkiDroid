@@ -15,6 +15,9 @@ object FlashcardApps {
     /** The app to call, or null when none is installed, verified or chosen. */
     fun current(context: Context): FlashcardApp? = (state(context) as? FlashcardAppState.Ready)?.app
 
+    /** [current] with the certificate that verified it. */
+    fun inUse(context: Context): AppInUse? = resolver(context).inUse()
+
     /** User picked [app]; the caller then requests [FlashcardApp.permission]. */
     fun choose(context: Context, app: FlashcardApp): Boolean = resolver(context).choose(app)
 

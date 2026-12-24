@@ -287,7 +287,7 @@ class Notifications {
     /** Shows [card]'s answer buttons, each sending [actionPrefix] followed by its number, with the card. */
     private fun setAnswerButtons(context: Context, view: RemoteViews, card: CardInfo, actionPrefix: String) {
         val visibleButtons = AnswerButtons.visibleButtons(card.buttonCount)
-        val key = CardSync.CardKey(card.noteID, card.cardOrd)
+        val key = card.key()
         listOf(R.id.button1, R.id.button2, R.id.button3, R.id.button4).forEachIndexed { index, buttonId ->
             view.setOnClickPendingIntent(buttonId, createIntent(context, actionPrefix + (index + 1), key))
             view.setViewVisibility(buttonId, if (index + 1 in visibleButtons) View.VISIBLE else View.GONE)

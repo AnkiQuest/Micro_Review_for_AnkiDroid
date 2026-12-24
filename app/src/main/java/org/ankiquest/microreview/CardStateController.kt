@@ -104,14 +104,14 @@ object CardStateController {
         val action = CardSync.decide(
             decksSelected = deckIds.isNotEmpty(),
             started = state != null,
-            displayed = displayed?.let { CardSync.CardKey(it.noteID, it.cardOrd) },
+            displayed = displayed?.key(),
             displayedQuestion = displayed?.question.orEmpty(),
-            next = next?.let { CardSync.CardKey(it.noteID, it.cardOrd) },
+            next = next?.key(),
             nextQuestion = next?.q.orEmpty(),
             notificationVisible = isNotificationVisible(context),
             notificationHidden = LockSession.isHidden(context),
             displayedInRotation = displayed != null && rotation.orEmpty().any {
-                it.noteID == displayed.noteID && it.cardOrd == displayed.cardOrd && it.q == displayed.question
+                it.key() == displayed.key() && it.q == displayed.question
             },
         )
         Log.i(TAG, "sync with AnkiDroid: $action")
@@ -167,10 +167,10 @@ object CardStateController {
             val deckIds = DeckSelection.load(context)
             if (deckIds.isEmpty()) return
             val rotation = anki.queryRotation(deckIds, ReviewSettings.rotationSize(context))
-            val key = CardSync.CardKey(displayed.noteID, displayed.cardOrd)
-            val next = CardRotation.next(rotation, key) { CardSync.CardKey(it.noteID, it.cardOrd) } ?: return
+            val key = displayed.key()
+            val next = CardRotation.next(rotation, key) { it.key() } ?: return
             Log.i(TAG, "unlocked without an answer: card ${rotation.indexOf(next) + 1} of ${rotation.size} in the rotation")
-            if (next.noteID != displayed.noteID || next.cardOrd != displayed.cardOrd) {
+            if (next.key() != key) {
                 showCard(context, anki, next, silent = true)
             }
         }
@@ -183,9 +183,9 @@ object CardStateController {
         LockScreenPicture.update(context)
         ScheduledReview.onCardShown(context, card)
         if (post(context, card, card.deckName, silent)) {
-            ReviewTimer.onCardShown(context, CardSync.CardKey(card.noteID, card.cardOrd))
+            ReviewTimer.onCardShown(context, card.key())
         }
-        StandardCardWidget.onCardShown(context, CardSync.CardKey(card.noteID, card.cardOrd))
+        StandardCardWidget.onCardShown(context, card.key())
     }
 
     private fun showDone(context: Context, anki: AnkiDroidHelper, deckIds: List<Long>, silent: Boolean) {

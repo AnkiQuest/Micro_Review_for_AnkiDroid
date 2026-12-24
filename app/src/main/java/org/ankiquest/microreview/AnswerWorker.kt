@@ -21,7 +21,11 @@ import java.util.concurrent.TimeUnit
  */
 class AnswerWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
-    override fun doWork(): Result = if (CardReview.recordAnswers(applicationContext)) Result.success() else Result.retry()
+    override fun doWork(): Result {
+        val done = CardReview.recordAnswers(applicationContext)
+        CardReview.replaceCardOfAnotherApp(applicationContext)
+        return if (done) Result.success() else Result.retry()
+    }
 
     companion object {
         private const val WORK_NAME = "RECORD_ANSWERS"

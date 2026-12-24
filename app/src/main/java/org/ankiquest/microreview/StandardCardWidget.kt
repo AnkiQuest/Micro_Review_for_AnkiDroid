@@ -137,7 +137,7 @@ class StandardCardWidget : AppWidgetProvider() {
         private fun start(context: Context) {
             val state = AnkiDroidHelper(context).storedState?.takeIf { it.hasCard() } ?: return redraw(context)
             continueReview(context)
-            ReviewTimer.restart(context, CardSync.CardKey(state.noteID, state.cardOrd))
+            ReviewTimer.restart(context, state.key())
             redraw(context)
         }
 
@@ -322,7 +322,7 @@ class StandardCardWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widgetStart, broadcast(context, ACTION_START, 0))
             views.setOnClickPendingIntent(R.id.widgetShowAnswer, broadcast(context, ACTION_SHOW_ANSWER, 0))
             if (card != null) {
-                val key = CardSync.CardKey(card.noteID, card.cardOrd)
+                val key = card.key()
                 answerButtonIds.forEach { (button, id) ->
                     views.setOnClickPendingIntent(id, broadcast(context, ACTION_ANSWER_PREFIX + button, button, key))
                 }

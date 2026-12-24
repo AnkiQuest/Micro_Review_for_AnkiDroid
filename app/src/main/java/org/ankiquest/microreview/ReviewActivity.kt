@@ -123,7 +123,7 @@ class ReviewActivity : ComponentActivity() {
         if (stored == null) return ReviewState.NotStarted
         val card = stored.toCardInfo()
         // The card is seen from now on: the review time runs from here (the unlock cleared the timer).
-        ReviewTimer.onCardSeen(context, CardSync.CardKey(card.noteID, card.cardOrd))
+        ReviewTimer.onCardSeen(context, card.key())
         // The answer already seen on the lock screen: no "Show answer", like the notification.
         val revealed = CardReview.isAnswerRevealed(context, card) || CardReview.isAnswerOnWallpaper(context)
         return ReviewState.Card(card, revealed)
@@ -143,7 +143,7 @@ class ReviewActivity : ComponentActivity() {
         lifecycleScope.launch {
             state = withContext(Dispatchers.IO) {
                 try {
-                    CardReview.answer(applicationContext, button, CardSync.CardKey(current.card.noteID, current.card.cardOrd))
+                    CardReview.answer(applicationContext, button, current.card.key())
                 } catch (e: Exception) {
                     // The answer couldn't be stored: the card stays.
                     Log.e("Notifications", "answering from the review screen failed", e)
@@ -152,6 +152,7 @@ class ReviewActivity : ComponentActivity() {
                 // Wait for the next card. If AnkiDroid is unavailable (uninstalled, API disabled, permission revoked),
                 // the card stays and AnswerWorker tries again.
                 CardReview.recordAnswers(applicationContext)
+                CardReview.replaceCardOfAnotherApp(applicationContext)
                 currentState()
             }
             // No card left: the review is over.

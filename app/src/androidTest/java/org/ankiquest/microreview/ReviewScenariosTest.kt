@@ -601,6 +601,52 @@ class ReviewScenariosTest {
     }
 
     @Test
+    fun answerGivenForOneApp_isNeverSentToAnother_andSentOnceItsAppIsBack() {
+        anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
+        select(1)
+        start()
+        val shown = displayedCard()
+
+        anki.appInUse = "app.b/key"
+        pressAnswer("ACTION_BUTTON_3", shown)
+
+        // The same card of the other app replaces it.
+        waitUntil { storedState().origin == "app.b/key" }
+        assertTrue(anki.answers.isEmpty())
+        assertEquals(listOf(shown), PendingAnswers.of(context).all().map { it.card })
+
+        // A late tap on the first app's button answers nothing.
+        pressAnswer("ACTION_BUTTON_1", shown)
+        SystemClock.sleep(1_500)
+        assertTrue(anki.answers.isEmpty())
+
+        anki.appInUse = "app.a/key"
+        CardStateController.syncWithAnkiDroid(context)
+        assertEquals(listOf(FakeAnkiDataSource.Answer(10, 0, ease = 3)), anki.answers)
+        assertTrue(PendingAnswers.of(context).all().isEmpty())
+    }
+
+    @Test
+    fun cardStoredWithoutItsApp_isNotAnswered_butShownAgainWithIt() {
+        anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
+        select(1)
+        start()
+        // As an older version stored it.
+        val old = storedState().toCardInfo().apply { origin = null }
+        AnkiDroidHelper(context).storeState(old.deckId, old)
+
+        pressAnswer("ACTION_BUTTON_3", CardSync.CardKey(10, 0))
+
+        waitUntil { storedState().origin == anki.appInUse }
+        assertTrue(anki.answers.isEmpty())
+        assertTrue(PendingAnswers.of(context).all().isEmpty())
+
+        pressAnswer("ACTION_BUTTON_3")
+        waitUntil { anki.answers.isNotEmpty() }
+        assertEquals(listOf(FakeAnkiDataSource.Answer(10, 0, ease = 3)), anki.answers)
+    }
+
+    @Test
     fun mainScreen_deckQueryFails_showsRetryInsteadOfCrashing() {
         anki.deck(1, "Spanish", FakeAnkiDataSource.Card(10, question = "Hola"))
         select(1)
@@ -783,7 +829,7 @@ class ReviewScenariosTest {
         pressWidget(StandardCardWidget.ACTION_START)
         pressWidget(StandardCardWidget.ACTION_ANSWER_PREFIX + AnswerButtons.GOOD, displayedCard())
         // The timer restarts for the next card once the answer is handled.
-        waitUntil { ReviewTimer.timeTaken(context, CardSync.CardKey(11, 0)) > 0 }
+        waitUntil { ReviewTimer.timeTaken(context, CardSync.CardKey(11, 0, anki.appInUse)) > 0 }
 
         assertEquals(listOf(FakeAnkiDataSource.Answer(10, 0, ease = 3)), anki.answers)
         assertEquals(11L, storedState().noteID)
@@ -826,7 +872,7 @@ class ReviewScenariosTest {
     }
 
     /** The card displayed now: the one its answer buttons are shown with. */
-    private fun displayedCard(): CardSync.CardKey = storedState().let { CardSync.CardKey(it.noteID, it.cardOrd) }
+    private fun displayedCard(): CardSync.CardKey = storedState().key()
 
     /** Reviewing starts with the deck selection: the app runs the sync once the decks are selected. */
     private fun start() {

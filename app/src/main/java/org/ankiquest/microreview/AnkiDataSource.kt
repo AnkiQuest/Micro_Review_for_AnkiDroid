@@ -17,6 +17,12 @@ import org.json.JSONException
  * tests replace it with a fake ([AnkiData.override]), so they run the real app code without AnkiDroid.
  */
 interface AnkiDataSource {
+    /** The app in use ([AppInUse.origin]), or null if none can be used now. */
+    fun origin(): String?
+
+    /** The same data, but only while [origin] is the app in use: otherwise every call fails as if there were no app. */
+    fun only(origin: String): AnkiDataSource
+
     /** Whether AnkiDroid's database may be read and written (`READ_WRITE_DATABASE` granted). */
     fun isPermissionGranted(): Boolean
 
@@ -37,7 +43,7 @@ interface AnkiDataSource {
     fun dueCards(deckId: Long, limit: Int): List<CardInfo>
 
     /**
-     * The identifiers of the next [limit] due cards of the deck, without their content.
+     * The identifiers of the next [limit] due cards of the deck, without their content and their app.
      *
      * @throws AnkiQueryException if AnkiDroid can't be read
      */
@@ -78,22 +84,35 @@ object AnkiData {
 /**
  * AnkiDroid's public ContentProvider API ([AnkiDroidContract]), served by the flashcard app in use (AnkiDroid or
  * AnkiQuest, [FlashcardApps]), checked again before every call. Each call is IPC: keep it off the main thread.
+ *
+ * @param boundTo the only app to call ([only]), or null for the one in use
  */
-class ContentProviderAnkiData(private val context: Context) : AnkiDataSource {
+class ContentProviderAnkiData(private val context: Context, private val boundTo: String? = null) : AnkiDataSource {
+    override fun origin(): String? = grantedAppInUse()?.origin
+
+    override fun only(origin: String): AnkiDataSource = ContentProviderAnkiData(context, origin)
+
     override fun isPermissionGranted(): Boolean = grantedApp() != null
 
-    /** The flashcard app in use, if this app may read and write its database. */
-    private fun grantedApp(): FlashcardApp? {
-        val app = FlashcardApps.current(context) ?: return null
-        if (ContextCompat.checkSelfPermission(context, app.permission) != PackageManager.PERMISSION_GRANTED) {
+    /** The flashcard app in use, if this app may read and write its database and it is the one of [boundTo]. */
+    private fun grantedAppInUse(): AppInUse? {
+        val inUse = FlashcardApps.inUse(context) ?: return null
+        if (boundTo != null && inUse.origin != boundTo) {
             return null
         }
-        return app
+        if (ContextCompat.checkSelfPermission(context, inUse.app.permission) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        return inUse
     }
 
+    private fun grantedApp(): FlashcardApp? = grantedAppInUse()?.app
+
     /** [grantedApp], or why the due cards can't be read. */
-    private fun queryApp(): FlashcardApp =
-        grantedApp() ?: throw AnkiQueryException("No verified flashcard app, or its permission not granted")
+    private fun queryApp(): FlashcardApp = queryAppInUse().app
+
+    private fun queryAppInUse(): AppInUse =
+        grantedAppInUse() ?: throw AnkiQueryException("No verified flashcard app, or its permission not granted")
 
     override fun deckNames(): Map<Long, String>? {
         val app = grantedApp() ?: return null
@@ -137,9 +156,11 @@ class ContentProviderAnkiData(private val context: Context) : AnkiDataSource {
     }
 
     override fun dueCards(deckId: Long, limit: Int): List<CardInfo> {
-        val app = queryApp()
+        val inUse = queryAppInUse()
+        val app = inUse.app
         val cards = queryReviewInfo(app, deckId, limit, projection = null) { cursor ->
             CardInfo().apply {
+                origin = inUse.origin
                 cardOrd = cursor.getInt(cursor.getColumnIndexOrThrow(AnkiDroidContract.ReviewInfo.CARD_ORD))
                 noteID = cursor.getLong(cursor.getColumnIndexOrThrow(AnkiDroidContract.ReviewInfo.NOTE_ID))
                 buttonCount = cursor.getInt(cursor.getColumnIndexOrThrow(AnkiDroidContract.ReviewInfo.BUTTON_COUNT))

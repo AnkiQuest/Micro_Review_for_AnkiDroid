@@ -53,6 +53,17 @@ class AnswerRecorder(private val answers: PendingAnswers, private val reviews: R
         answers.all().filter { it.state != State.SETTLED }.forEach { answers.setState(it.card, stateAfter(it)) }
     }
 
+    /**
+     * Whether trying again soon can help. Not for the answers given in another app than the one in use: they are kept,
+     * and sent by the first [record] once that app is in use again.
+     */
+    fun hasMoreToDo(): Boolean {
+        val inUse = reviews.currentOrigin()
+        return answers.all().any {
+            it.state == State.SETTLED || it.card.origin == null || inUse == null || it.card.origin == inUse
+        }
+    }
+
     /** Sends [answer] if it may be. Returns its new state. */
     private fun stateAfter(answer: PendingAnswer): State {
         if (!matchesOrigin(answer)) {

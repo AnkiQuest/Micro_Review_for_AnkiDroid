@@ -105,7 +105,7 @@ class CardWallpaperService : WallpaperService() {
     private fun onCardVisible() {
         LockSession.onCardVisible(this)
         val card = AnkiDroidHelper(this).storedState?.takeIf { it.hasCard() } ?: return
-        ReviewTimer.onCardSeen(this, CardSync.CardKey(card.noteID, card.cardOrd))
+        ReviewTimer.onCardSeen(this, card.key())
     }
 
     private fun onUnlocked() {

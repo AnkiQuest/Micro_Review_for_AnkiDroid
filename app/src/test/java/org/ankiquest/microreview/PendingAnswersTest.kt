@@ -21,6 +21,22 @@ class PendingAnswersTest {
     }
 
     @Test
+    fun answerStoredWithoutItsAppCountsForTheCardOfAnyApp() {
+        val inA = good.copy(card = good.card.copy(origin = "app.a/k"))
+        assertTrue(answers.add(good))
+        assertFalse(answers.add(inA))
+        assertTrue(answers.add(inA.copy(card = inA.card.copy(ord = 0))))
+    }
+
+    @Test
+    fun sameCardIdentifiersOfTwoAppsEachHaveTheirAnswer() {
+        val inA = good.copy(card = good.card.copy(origin = "app.a/k"))
+        assertTrue(answers.add(inA))
+        assertFalse(answers.add(inA))
+        assertTrue(answers.add(good.copy(card = good.card.copy(origin = "app.b/k"))))
+    }
+
+    @Test
     fun answersOfSeveralCardsAreKeptInOrder() {
         answers.add(good)
         answers.add(other)

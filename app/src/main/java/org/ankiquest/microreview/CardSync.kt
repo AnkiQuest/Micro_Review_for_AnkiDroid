@@ -5,8 +5,34 @@ package org.ankiquest.microreview
  * reviewed, edited or removed. Kept free of Android dependencies so it can be unit tested.
  */
 object CardSync {
-    /** Identifies a card by its verified app, note and ordinal. Old stored answers have no app. */
-    data class CardKey @JvmOverloads constructor(val noteId: Long, val ord: Int, val origin: String? = null)
+    /**
+     * Identifies a card by the app it came from ([AppInUse.origin]), its note and its ordinal. The same note and ordinal
+     * in another app is another card. What an older version stored has no app.
+     */
+    data class CardKey @JvmOverloads constructor(val noteId: Long, val ord: Int, val origin: String? = null) {
+
+        /** Whether an answer stored for this card is one for [card]. Without an app, it may be for any app's card. */
+        fun covers(card: CardKey): Boolean =
+            this == card || (origin == null && noteId == card.noteId && ord == card.ord)
+
+        /** "noteId:ord:origin", or "noteId:ord" without an app, as older versions stored it. [parse] reads it. */
+        fun encode(): String = listOfNotNull(noteId, ord, origin).joinToString(SEPARATOR)
+
+        companion object {
+            const val SEPARATOR = ":"
+
+            /** The origin comes last and may contain [SEPARATOR]. */
+            const val FIELDS = 3
+
+            /** The card of [encode], or null if [text] isn't one. */
+            fun parse(text: String): CardKey? {
+                val fields = text.split(SEPARATOR, limit = FIELDS)
+                val noteId = fields[0].toLongOrNull() ?: return null
+                val ord = fields.getOrNull(1)?.toIntOrNull() ?: return null
+                return CardKey(noteId, ord, fields.getOrNull(2))
+            }
+        }
+    }
 
     enum class Action {
         /** The displayed card is still the right one. */

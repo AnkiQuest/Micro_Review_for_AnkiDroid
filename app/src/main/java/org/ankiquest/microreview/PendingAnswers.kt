@@ -50,7 +50,8 @@ class PendingAnswers(private val store: PendingAnswerStore) {
 
     fun all(): List<PendingAnswer> = synchronized(lock) { store.load() }
 
-    fun contains(card: CardSync.CardKey): Boolean = all().any { it.card == card }
+    /** Whether [card] has an answer; one stored without its app counts for the card of any app. */
+    fun contains(card: CardSync.CardKey): Boolean = all().any { it.card.covers(card) }
 
     /** Adds [answer]. Returns whether it was added: not if its card has an answer already (a double tap). */
     fun add(answer: PendingAnswer): Boolean = synchronized(lock) {

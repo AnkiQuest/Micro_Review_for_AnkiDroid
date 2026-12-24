@@ -101,6 +101,31 @@ class ProviderBoundAnswerTest {
         assertEquals(listOf(original), answers().all())
     }
 
+    @Test
+    fun answerForAnotherAppIsKeptWithoutTryingAgain() {
+        answers().add(original)
+        val recorder = AnswerRecorder(answers(), reviews)
+
+        reviews.origin = sourceB
+        recorder.record()
+        assertEquals(false, recorder.hasMoreToDo())
+        assertEquals(listOf(original), answers().all())
+
+        // Its app is in use, or no app can be read now: trying again can help.
+        reviews.origin = sourceA
+        assertTrue(recorder.hasMoreToDo())
+        reviews.origin = null
+        assertTrue(recorder.hasMoreToDo())
+    }
+
+    @Test
+    fun recordedAnswerOfAnotherAppStillNeedsTheNextCard() {
+        answers().add(original.copy(state = State.SETTLED))
+        reviews.origin = sourceB
+
+        assertTrue(AnswerRecorder(answers(), reviews).hasMoreToDo())
+    }
+
     private class FakeReviews : AnswerRecorder.Reviews {
         var origin: String? = null
         var dueChecks = 0
