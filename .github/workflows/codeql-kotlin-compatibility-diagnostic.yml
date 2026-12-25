@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Diagnostic draft only. Do not merge: this does not replace default code scanning.
+# Diagnostic draft only. Do not merge. No security-result/database uploads.
 name: Kotlin extraction diagnostic (draft only)
 
 on:
   pull_request:
     branches: [master]
-    types: [opened]
+    types: [synchronize]
     paths:
       - .github/workflows/codeql-kotlin-compatibility-diagnostic.yml
-      - .github/scripts/codeql-kotlin-diagnostic.cjs
+      - .github/scripts/codeql-advanced-native.cjs
+      - .github/scripts/codeql-advanced-query-manifest.json
 
 permissions:
   contents: read
@@ -22,8 +23,12 @@ jobs:
       github.event.pull_request.draft &&
       github.event.pull_request.base.sha == '7a9aa33eaa4b1411030b2c128770c29c8c83d37a' &&
       github.event.pull_request.head.ref == 'ci/codeql-kotlin-extraction-diagnostic' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    name: Diagnostic-only Kotlin extraction
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.number == 13 &&
+      github.event.before == 'c15d73a7453410a6b400a33c90cb531a2179015d' &&
+      github.event.after == github.event.pull_request.head.sha &&
+      github.repository == 'AnkiQuest/Micro_Review_for_AnkiDroid'
+    name: Diagnostic-only exact permanent Kotlin extraction
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -31,21 +36,33 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Verify pinned draft-only diff and native implementation
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          actual="$(git diff --name-only 7a9aa33eaa4b1411030b2c128770c29c8c83d37a HEAD | LC_ALL=C sort)"
+          expected="$(printf '%s\n' \
+            .github/scripts/codeql-advanced-native.cjs \
+            .github/scripts/codeql-advanced-query-manifest.json \
+            .github/scripts/codeql-kotlin-diagnostic.cjs \
+            .github/workflows/codeql-kotlin-compatibility-diagnostic.yml)"
+          test "$actual" = "$expected"
+          test "$(git hash-object .github/scripts/codeql-advanced-native.cjs)" = 555f22a8c9b69860f5e66346f1471fffeaf6a2a2
+          test "$(git hash-object .github/scripts/codeql-advanced-query-manifest.json)" = 874721b4f8ae8230e46ba275b33ef505779452a7
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      # Installs the CLI only. No init or analyze action: no SARIF or database upload.
       - id: cli
         uses: github/codeql-action/setup-codeql@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           tools: linked
           languages: java-kotlin
-      - name: Validate scan-only compiler pairing and Kotlin source extraction
+      # Use the exact permanent native mode. The script does not upload.
+      - name: Native standard security query suite
         env:
-          CODEQL_KOTLIN_SCAN_ONLY: '1'
+          CODEQL_PREFLIGHT: '0'
+          CODEQL_SCAN_LANGUAGE: java-kotlin
           CODEQL_PATH: ${{ steps.cli.outputs.codeql-path }}
           CODEQL_VERSION: ${{ steps.cli.outputs.codeql-version }}
-          DIAGNOSTIC_BASE: ${{ github.event.pull_request.base.sha }}
-          DIAGNOSTIC_HEAD: ${{ github.event.pull_request.head.ref }}
-        run: node .github/scripts/codeql-kotlin-diagnostic.cjs
+        run: node .github/scripts/codeql-advanced-native.cjs
