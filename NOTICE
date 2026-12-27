@@ -19,6 +19,7 @@ Files added by AnkiQuest (source files carry
 - .github/dependabot.yml
 - .github/workflows/ankiquest-ci.yml
 - .github/workflows/ankiquest-zizmor.yml
+- .github/workflows/codeql.yml
 - .github/workflows/nightly.yml
 - .github/zizmor.yml
 - app/src/main/java/org/ankiquest/microreview/AndroidFlashcardApps.kt
