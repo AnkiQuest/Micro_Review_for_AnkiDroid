@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Diagnostic draft only. Do not merge; no security settings or SARIF uploads.
+name: CodeQL non-JVM preflight (draft only)
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened]
+    paths:
+      - .github/workflows/codeql-non-jvm-preflight.yml
+      - .github/scripts/codeql-advanced-native.cjs
+      - .github/scripts/codeql-advanced-query-manifest.json
+
+permissions:
+  contents: read
+  actions: read
+  security-events: read
+  packages: read
+
+jobs:
+  preflight:
+    if: >-
+      github.event.pull_request.draft &&
+      github.event.pull_request.base.sha == '7a9aa33eaa4b1411030b2c128770c29c8c83d37a' &&
+      github.event.pull_request.head.ref == 'ci/codeql-non-jvm-preflight' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    name: Diagnostic-only ${{ matrix.language }} extraction
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: cli
+        uses: github/codeql-action/setup-codeql@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          tools: linked
+          languages: ${{ matrix.language }}
+      - name: Validate native security query suite and extraction
+        env:
+          CODEQL_PREFLIGHT: '1'
+          CODEQL_SCAN_LANGUAGE: ${{ matrix.language }}
+          CODEQL_PATH: ${{ steps.cli.outputs.codeql-path }}
+          CODEQL_VERSION: ${{ steps.cli.outputs.codeql-version }}
+          DIAGNOSTIC_BASE: ${{ github.event.pull_request.base.sha }}
+          DIAGNOSTIC_HEAD: ${{ github.event.pull_request.head.ref }}
+        run: node .github/scripts/codeql-advanced-native.cjs
